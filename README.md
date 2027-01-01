@@ -24,6 +24,8 @@ There is nothing to install for the desktop version. Localhost needs [Node.js](h
 | Localhost | `npm run dev`, then open <http://localhost:5178> |
 | Website | Import this repository at [vercel.com/new](https://vercel.com/new) and press Deploy. `vercel.json` has the settings. |
 
+On phones and tablets use the website. It needs Chrome 60, Edge 79, Firefox 55, Safari or iOS 11.3, or anything newer.
+
 All three use the same `app/` folder. Designs stay on your computer; nothing is uploaded.
 
 ## Use it
@@ -40,6 +42,7 @@ Before real work, cut a test sheet from `test-sheets/` to find the hole size tha
 | --- | --- |
 | `npm run dev` | Starts the local server |
 | `npm test` | Runs the tests |
+| `npm run check:screens` | Checks 18 screen sizes, touch, and a simulated old browser (needs Edge on Windows) |
 | `npm run guide` | Rebuilds the PDF guides (needs Microsoft Edge on Windows) |
 
 | Path | Contents |
@@ -47,5 +50,6 @@ Before real work, cut a test sheet from `test-sheets/` to find the hole size tha
 | `app/engine.js` | Geometry, stone placement, colour matching, DXF and ZIP |
 | `app/app.js` | Canvas, editing and panels |
 | `app/photo.js`, `app/output.js` | Photo import; export, garment preview, work order |
+| `app/compat.js` | Support for older browsers |
 | `app/i18n.js` | Gujarati and English text |
 | `tools/` | Guide text and PDF builder |

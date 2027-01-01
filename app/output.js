@@ -89,7 +89,7 @@ $('exGo').onclick = () => {
   $('mockBox').addEventListener('input', paint);
   $('mockShirt').onclick = () => { photo = null; $('mockSize').value = 100; paint(); };
   $('mockPhoto').onclick = () => pickFile('image/*', async (f) => {
-    try { photo = await createImageBitmap(f); } catch { return toast('આ ફોટો ખૂલ્યો નહીં.'); }
+    try { photo = await createImageBitmap(f); } catch (e) { return toast('આ ફોટો ખૂલ્યો નહીં.'); }
     $('mockSize').value = 100; paint();
   }, true);
   $('mockSave').onclick = () => c.toBlob((blob) => download(blob, `preview_${stamp()}.png`, 'image/png'));
@@ -100,7 +100,7 @@ $('exGo').onclick = () => {
 (() => {
   const KEY = 'stone-prices'; // prices belong to the shop, not to one design
   let prices = {};
-  try { prices = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* start empty */ }
+  try { prices = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { /* start empty */ }
   const num = (id, min = 0) => Math.max(min, parseFloat($(id).value) || 0);
   const money = (v) => '₹' + v.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
@@ -122,10 +122,10 @@ $('exGo').onclick = () => {
     if (!allStones().length) return toast('પહેલાં કોઈ ડિઝાઇન ઉમેરો.');
     const used = [...new Set(groupStones(allStones()).map((g) => g.size))];
     $('orPrices').replaceChildren(...used.map((k) => {
-      const i = el('input', { type: 'number', min: 0, step: 1, value: prices[k] ?? '' });
+      const i = el('input', { type: 'number', min: 0, step: 1, value: prices[k] || '' });
       i.oninput = () => {
         prices[k] = Math.max(0, parseFloat(i.value) || 0);
-        try { localStorage.setItem(KEY, JSON.stringify(prices)); } catch { /* not essential */ }
+        try { localStorage.setItem(KEY, JSON.stringify(prices)); } catch (e) { /* not essential */ }
       };
       return el('label', {}, k, i);
     }));
@@ -165,7 +165,7 @@ $('exGo').onclick = () => {
 
 $('importRef').onclick = () => pickFile('image/*', async (f) => {
   let bmp;
-  try { bmp = await createImageBitmap(f); } catch { return toast('આ ફોટો ખૂલ્યો નહીં.'); }
+  try { bmp = await createImageBitmap(f); } catch (e) { return toast('આ ફોટો ખૂલ્યો નહીં.'); }
   const k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
   c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
   const g = c.getContext('2d');
@@ -200,3 +200,5 @@ $('guide').onclick = async () => {
   download(bytes, `Stone-Designer-Guide-${LANG}.pdf`, 'application/pdf');
   toast('ગાઇડ Downloads માં આવી.');
 };
+
+window.STONE_READY = true; // checked in compat.js

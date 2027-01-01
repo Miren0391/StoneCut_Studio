@@ -75,7 +75,7 @@ function html(lang, shots, facts) {
     if (b.note) return `<p class="note">${t(b.note)}</p>`;
     if (b.steps) return `<ol>${b.steps.map((x) => `<li>${t(x)}</li>`).join('')}</ol>`;
     if (b.list) return `<ul>${b.list.map((x) => `<li>${t(x)}</li>`).join('')}</ul>`;
-    if (b.img) return `<figure><img src="data:image/jpeg;base64,${shots[b.img]}"><figcaption>${t(b.cap)}</figcaption></figure>`;
+    if (b.img) return `<figure>${[].concat(shots[b.img]).map((d, _, all) => `<img${all.length > 1 ? ' class="phone"' : ''} src="data:image/jpeg;base64,${d}">`).join('')}<figcaption>${t(b.cap)}</figcaption></figure>`;
     if (b.tests) return `<table class="tests"><tr><th></th><th>${k ? 'Do this' : 'આ કરો'}</th><th>${k ? 'You should see' : 'આવું દેખાવું જોઈએ'}</th><th>${k ? 'OK' : 'બરાબર'}</th></tr>${b.tests.map(([a, c], i) => `<tr><td>${i + 1}</td><td>${t(a)}</td><td>${t(c)}</td><td><i></i></td></tr>`).join('')}</table>`;
     const [head, ...rows] = b.table;
     return `<table><tr>${head.map((h) => `<th>${t(h)}</th>`).join('')}</tr>${rows[0] === 'HOLES' ? holes : rows.map((r) => `<tr>${r.map((c) => `<td>${t(c)}</td>`).join('')}</tr>`).join('')}</table>`;
@@ -86,6 +86,7 @@ function html(lang, shots, facts) {
     h2 { font-size: 15pt; margin: 8mm 0 2mm; padding-bottom: 1mm; border-bottom: 1.5px solid #2f9e6e; break-after: avoid; }
     .toc { columns: 2; margin: 0 0 4mm; } p { margin: 2mm 0; } ol, ul { margin: 2mm 0; padding-left: 7mm; } li { margin: 1.2mm 0; break-inside: avoid; }
     figure { margin: 3mm 0; break-inside: avoid; } img { width: 100%; border: 1px solid #bbb; border-radius: 4px; display: block; } figcaption { font-size: 10pt; color: #555; margin-top: 1mm; }
+    img.phone { display: inline-block; width: 30%; margin-right: 3%; }
     table { width: 100%; border-collapse: collapse; margin: 3mm 0; font-size: 11pt; } th, td { border: 1px solid #c4c9d0; padding: 1.6mm 2.4mm; text-align: left; vertical-align: top; } th { background: #e9f4ef; } tr { break-inside: avoid; }
     table:not(.tests) { break-inside: avoid; } li:first-child { break-after: avoid; } .newpage { break-before: page; }
     .note { background: #fff6dc; border: 1px solid #ecd58f; border-radius: 4px; padding: 2mm 3mm; break-inside: avoid; }
@@ -111,6 +112,16 @@ async function main() {
         await sleep(400);
         shots[name] = (await edge.send('Page.captureScreenshot', { format: 'jpeg', quality: 82 })).data;
       }
+      // Three phone pictures side by side
+      await edge.run(`$('exportBox').close(); doc = freshDoc(); selId = null; addObject('હાર્ટ', E.parsePath(SHAPES['હાર્ટ']), 2); setProp({ mode: 'both', size: 'SS10', color: 'gold', fillColor: 'red' }); $('toast').classList.remove('show');`);
+      await edge.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 780, deviceScaleFactor: 1.5, mobile: true });
+      const phones = [];
+      for (const view of [`showSheet('left')`, `showSheet('right'); $('right').scrollTop = 0`, `showSheet(''); showMenu(true)`]) {
+        await edge.run(view); await sleep(500);
+        phones.push((await edge.send('Page.captureScreenshot', { format: 'jpeg', quality: 80 })).data);
+      }
+      shots.phone = phones;
+      await edge.send('Emulation.setDeviceMetricsOverride', { width: 1360, height: 850, deviceScaleFactor: 1, mobile: false });
       await edge.run(`dirty = false; localStorage.clear(); dirty = false;`);
       await edge.send('Page.navigate', { url: 'about:blank' });
       await sleep(400);

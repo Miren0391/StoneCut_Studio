@@ -20,7 +20,7 @@
 
   async function open(file, name) {
     try { pic = { bmp: await createImageBitmap(file), name }; }
-    catch { return toast('આ ફોટો ખૂલ્યો નહીં. JPG, PNG અથવા WebP ફોટો વાપરો.'); }
+    catch (e) { return toast('આ ફોટો ખૂલ્યો નહીં. JPG, PNG અથવા WebP ફોટો વાપરો.'); }
     pic.big = pixels(900); pic.small = pixels(480);
 
     // Transparent areas become the opposite of the subject, so white logos work too.

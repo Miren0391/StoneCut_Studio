@@ -29,3 +29,11 @@ test('Vercel publishes app/, and the .bat opens it', () => {
   assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8')).outputDirectory, 'app');
   assert.match(fs.readFileSync(path.join(root, 'Stone Designer.bat'), 'utf8'), /app\/index\.html/);
 });
+
+test('scripts parse in old browsers (2018 language level; compat.js in any)', () => {
+  const check = `const { parse } = require('internal/deps/acorn/acorn/dist/acorn'), fs = require('fs');
+    for (const f of JSON.parse(process.argv[1])) try { parse(fs.readFileSync(f[0], 'utf8'), { ecmaVersion: f[1] }); } catch (e) { console.log(f[0] + ': ' + e.message); }`;
+  const list = fs.readdirSync(app).filter((f) => f.endsWith('.js')).map((f) => [path.join(app, f), f === 'compat.js' ? 5 : 2018]);
+  const out = require('node:child_process').execFileSync(process.execPath, ['--expose-internals', '-e', check, JSON.stringify(list)], { encoding: 'utf8' });
+  assert.equal(out, '');
+});

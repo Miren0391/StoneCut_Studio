@@ -68,7 +68,7 @@ function commit(next) {
 function changed() {
   dirty = true;
   if (!selected()) { selId = null; picked.clear(); }
-  try { localStorage.setItem('stone-doc', JSON.stringify(doc)); } catch { /* autosave is best effort */ }
+  try { localStorage.setItem('stone-doc', JSON.stringify(doc)); } catch (e) { /* autosave is best effort */ }
   refresh();
 }
 function step(from, to) {
@@ -97,20 +97,21 @@ const cutLines = () => shown().filter((o) => o.mode === 'cut').flatMap((o) => sh
 function makeObject(name, contours, size, extra = {}) {
   const b = E.bounds(contours);
   const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
-  const last = selected();
+  const last = selected() || {};
   return regenerate({
     id: nextId++, name, bw: b.w, bh: b.h, w: b.w * size, h: b.h * size, rot: 0,
     x: doc.sheet.w / 2, y: doc.sheet.h / 2,
     contours: contours.map((c) => ({ closed: c.closed, pts: c.pts.map((p) => ({ x: p.x - cx, y: p.y - cy })) })),
-    mode: last?.mode || 'outline', size: last?.size || 'SS6', fillSize: last?.fillSize || 'SS6',
-    gap: last?.gap ?? 0.5, pattern: last?.pattern || 'hex',
-    color: last?.color || 'crystal', fillColor: last?.fillColor || 'aqua', baked: false, stones: [],
+    mode: last.mode || 'outline', size: last.size || 'SS6', fillSize: last.fillSize || 'SS6',
+    gap: last.gap || 0.5, pattern: last.pattern || 'hex',
+    color: last.color || 'crystal', fillColor: last.fillColor || 'aqua', baked: false, stones: [],
     ...extra, ...(extra.image && { image: { ...extra.image, ox: cx, oy: cy } }),
   });
 }
 function addObjects(list) {
   selId = list.at(-1).id; picked.clear();
   commit({ ...doc, objects: [...doc.objects, ...list] });
+  if (document.body.classList.contains('show-left')) showSheet('right'); // on phones, go on to its settings
 }
 function addObject(name, contours, size, extra) {
   const b = E.bounds(contours);
@@ -136,7 +137,7 @@ function bent(o, arc) {
 }
 
 function mirror(o, ax) {
-  const f = (p) => ({ ...p, [ax]: -p[ax] }), g = (cs) => cs?.map((c) => ({ closed: c.closed, pts: c.pts.map(f) }));
+  const f = (p) => ({ ...p, [ax]: -p[ax] }), g = (cs) => cs && cs.map((c) => ({ closed: c.closed, pts: c.pts.map(f) }));
   let image = o.image;
   if (image) {
     const { w, h, data } = image, rows = Array.from({ length: h }, (_, y) => data.slice(y * w, y * w + w));
@@ -256,7 +257,7 @@ function importSVG(text, name) {
   try {
     copy(src, host);
     const svg = host.firstChild, vb = svg.viewBox.baseVal;
-    for (const [a, v] of [['width', vb?.width], ['height', vb?.height]]) {
+    for (const [a, v] of [['width', vb && vb.width], ['height', vb && vb.height]]) {
       if (v && (!svg.hasAttribute(a) || svg.getAttribute(a).includes('%'))) svg.setAttribute(a, v);
     }
     const mm = 25.4 / 96;
@@ -271,7 +272,7 @@ function importSVG(text, name) {
             pts: c.pts.map((p) => ({ x: (m.a * p.x + m.c * p.y + m.e) * mm, y: (m.b * p.x + m.d * p.y + m.f) * mm })),
           }, 0.01));
         }
-      } catch { skipped++; }
+      } catch (e) { skipped++; }
     }
   } finally { host.remove(); }
   if (!contours.length) return toast('SVG માં કોઈ આકાર મળ્યો નહીં. લખાણને પહેલાં path / curves માં ફેરવો.');
@@ -306,22 +307,38 @@ function toPathData(el) {
   }
 }
 
+// Letters with the signs that belong to them, so that spacing never tears a Gujarati or Hindi syllable apart.
+function syllables(text) {
+  const out = [];
+  for (const ch of text) {
+    const c = ch.codePointAt(0), last = out[out.length - 1];
+    const sign = (c >= 0x300 && c <= 0x36F) || c === 0x200C || c === 0x200D || (c >= 0xA81 && c <= 0xA83) || c === 0xABC || (c >= 0xABE && c <= 0xACD) ||
+      (c >= 0x900 && c <= 0x903) || c === 0x93C || (c >= 0x93E && c <= 0x94F) || (c >= 0x951 && c <= 0x957);
+    if (last && (sign || /[\u0ACD\u094D][\u200C\u200D]?$/.test(last))) out[out.length - 1] += ch; else out.push(ch);
+  }
+  return out;
+}
+
 // Outline of one line of text, in units of the font size, traced from the screen's own rendering.
 function traceText(text) {
   const em = (+$('spacing').value || 0) / 100;
   const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true });
+  const native = 'letterSpacing' in g, parts = em && !native ? syllables(text) : [text];
   const setFont = (px) => {
-    g.font = `${$('bold').checked ? 'bold ' : ''}${px}px "${$('font').value}", "Nirmala UI", sans-serif`;
-    g.letterSpacing = em * px + 'px';
+    g.font = `${$('bold').checked ? 'bold ' : ''}${px}px ${$('font').value ? `"${$('font').value}", ` : ''}"Nirmala UI", sans-serif`;
+    if (native) g.letterSpacing = em * px + 'px';
   };
   setFont(100);
-  const px = Math.max(20, Math.min(400, 100 * 6000 / g.measureText(text).width));
+  const px = Math.max(20, Math.min(400, 100 * 6000 / (g.measureText(text).width + em * 100 * parts.length)));
   setFont(px);
-  const m = g.measureText(text), pad = Math.ceil(px * 0.3);
-  cv.width = Math.ceil(m.actualBoundingBoxLeft + m.actualBoundingBoxRight) + 2 * pad;
-  cv.height = Math.ceil(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) + 2 * pad;
+  const m = g.measureText(text), pad = Math.ceil(px * 0.3), known = m.actualBoundingBoxAscent !== undefined;
+  const left = known ? m.actualBoundingBoxLeft : 0, right = known ? m.actualBoundingBoxRight : m.width;
+  const up = known ? m.actualBoundingBoxAscent : px * 1.1, down = known ? m.actualBoundingBoxDescent : px * 0.5;
+  cv.width = Math.ceil(left + right + Math.max(0, em * px * (parts.length - 1))) + 2 * pad;
+  cv.height = Math.ceil(up + down) + 2 * pad;
   setFont(px);
-  g.fillText(text, pad + m.actualBoundingBoxLeft, pad + m.actualBoundingBoxAscent);
+  let x = pad + left;
+  for (const p of parts) { g.fillText(p, x, pad + up); x += g.measureText(p).width + em * px; }
   const rgba = g.getImageData(0, 0, cv.width, cv.height).data;
   const val = new Uint8Array(cv.width * cv.height);
   for (let i = 0; i < val.length; i++) val[i] = rgba[i * 4 + 3];
@@ -356,8 +373,10 @@ function download(text, name, type) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type }));
   a.download = name;
+  document.body.appendChild(a); // older Firefox ignores clicks on links outside the page
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 const stamp = () => {
   const d = new Date(), p = (n) => String(n).padStart(2, '0');
@@ -378,8 +397,8 @@ function loadDoc(d) {
   const okRef = (r) => r === undefined || (r && typeof r.src === 'string' && r.src.startsWith('data:image/') && num(r.w, r.h, r.k, r.opacity));
   // Files from older versions do not know the newer stone sizes.
   const holes = defaultHoles();
-  for (const k in holes) if (d?.holes?.[k] > 0) holes[k] = d.holes[k];
-  const ok = d && num(d.sheet?.w, d.sheet?.h) && okRef(d.ref) &&
+  for (const k in holes) if (d && d.holes && d.holes[k] > 0) holes[k] = d.holes[k];
+  const ok = d && d.sheet && num(d.sheet.w, d.sheet.h) && okRef(d.ref) &&
     Array.isArray(d.objects) && d.objects.every((o) => okImage(o.image) && num(o.id, o.x, o.y, o.w, o.h, o.bw, o.bh, o.gap) &&
       E.STONES[o.size] && E.STONES[o.fillSize] && COLOR[o.color] && COLOR[o.fillColor] &&
       okLines(o.contours) && (o.flat === undefined || okLines(o.flat)) &&
@@ -449,7 +468,7 @@ const toMM = (e) => {
 };
 
 function draw() {
-  const dpr = window.devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight;
+  const dpr = Math.min(3, window.devicePixelRatio || 1), W = canvas.clientWidth, H = canvas.clientHeight;
   if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
   }
@@ -474,7 +493,7 @@ function draw() {
   const mate = tool === 'select' && selected() && currentMate(selected());
   let idx = 0;
   for (const obj of shown()) {
-    const isSel = obj.id === selId, o = isSel && drag?.preview ? { ...obj, ...drag.preview } : obj;
+    const isSel = obj.id === selId, o = isSel && drag && drag.preview ? { ...obj, ...drag.preview } : obj;
     ctx.beginPath();
     for (const c of shaped(o)) {
       c.pts.forEach((p, i) => (i ? ctx.lineTo(p.x + o.x, p.y + o.y) : ctx.moveTo(p.x + o.x, p.y + o.y)));
@@ -484,8 +503,8 @@ function draw() {
     if (!sparkle || o.mode === 'cut') ctx.stroke();
     obj.stones.forEach((s, i) => {
       const k = idx++;
-      if (drag?.scaling && isSel) return; // stones are laid out again when the drag ends
-      const mv = isSel && drag?.stoneMove && picked.has(i) ? drag.stoneMove : { x: 0, y: 0 };
+      if (drag && drag.scaling && isSel) return; // stones are laid out again when the drag ends
+      const mv = isSel && drag && drag.stoneMove && picked.has(i) ? drag.stoneMove : { x: 0, y: 0 };
       const x = s.x + o.x + mv.x, y = s.y + o.y + mv.y, r = E.STONES[s.size] / 2;
       if (sparkle) ctx.drawImage(gem(s.color, i % 3), x - r, y - r, 2 * r, 2 * r);
       else { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = COLOR[s.color].hex; ctx.fill(); }
@@ -505,11 +524,11 @@ function draw() {
     ctx.setLineDash([2 * px, 4 * px]); ctx.strokeStyle = '#7cc4ff'; ctx.lineWidth = 1.5 * px;
     ctx.strokeRect(b.x0, b.y0, b.w, b.h); ctx.setLineDash([]);
   }
-  if (drag?.stroke) {
+  if (drag && drag.stroke) {
     ctx.beginPath(); drag.stroke.forEach((p) => ctx.lineTo(p.x, p.y));
     ctx.strokeStyle = '#4cc38a'; ctx.lineWidth = 2 * px; ctx.stroke();
   }
-  if (drag?.box) {
+  if (drag && drag.box) {
     const { a, b } = drag.box;
     ctx.strokeStyle = '#fff'; ctx.lineWidth = px; ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
   }
@@ -539,7 +558,7 @@ function fit() {
 
 function hitObject(p) {
   for (const o of shown().filter((k) => !k.locked).reverse()) {
-    const q = { x: p.x - o.x, y: p.y - o.y }, slack = 5 / view.s;
+    const q = { x: p.x - o.x, y: p.y - o.y }, slack = 5 * reach / view.s;
     if (o.stones.some((s) => Math.hypot(s.x - q.x, s.y - q.y) < E.STONES[s.size] / 2 + slack / 2)) return o;
     for (const c of shaped(o)) {
       if (c.closed && E.inside(q, c.pts)) return o;
@@ -547,10 +566,29 @@ function hitObject(p) {
     }
   }
 }
-const hitStone = (o, p) => o.stones.findIndex((s) => Math.hypot(s.x + o.x - p.x, s.y + o.y - p.y) < Math.max(E.STONES[s.size] / 2, 4 / view.s));
+function hitStone(o, p) { // the nearest one, as a finger can cover several
+  let best = -1, bd = Infinity;
+  o.stones.forEach((s, i) => {
+    const d = Math.hypot(s.x + o.x - p.x, s.y + o.y - p.y);
+    if (d < bd && d < Math.max(E.STONES[s.size] / 2, 4 * reach / view.s)) { bd = d; best = i; }
+  });
+  return best;
+}
 
+// Two fingers always zoom and move the sheet, whatever tool is chosen.
+const fingers = new Map();
+let pinch = null, reach = 1; // reach: how much further off a finger may be than a mouse
+function pinchState() {
+  const [a, b] = [...fingers.values()], r = canvas.getBoundingClientRect();
+  return { d: Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
+}
 canvas.addEventListener('pointerdown', (e) => {
-  canvas.focus();
+  canvas.focus({ preventScroll: true });
+  reach = e.pointerType === 'touch' ? 2.4 : 1;
+  if (e.pointerType === 'touch') {
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size > 1) { drag = null; pinch = fingers.size === 2 ? { from: pinchState(), view } : pinch; draw(); return; }
+  }
   if (e.button === 2) return;
   canvas.setPointerCapture(e.pointerId);
   const p = toMM(e);
@@ -559,7 +597,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (tool === 'select') {
     if (o && !o.baked && !o.locked && !o.hidden) {
       const b = objBounds(o);
-      if (Math.hypot(p.x - b.x1, p.y - b.y1) * view.s < 11) { drag = { scaling: true, d0: Math.hypot(p.x - o.x, p.y - o.y), o }; return; }
+      if (Math.hypot(p.x - b.x1, p.y - b.y1) * view.s < 11 * reach) { drag = { scaling: true, d0: Math.hypot(p.x - o.x, p.y - o.y), o }; return; }
     }
     if (e.shiftKey && o) { // Shift+click picks the second design
       const q = hitObject(p);
@@ -570,10 +608,10 @@ canvas.addEventListener('pointerdown', (e) => {
     selId = o ? o.id : null; picked.clear();
     drag = o ? { move: p, o } : { pan: { x: e.clientX - view.x, y: e.clientY - view.y } };
     refreshPanels();
-  } else if (tool === 'add') addStone(p);
+  } else if (tool === 'add') drag = { tap: p }; // placed on release, so that a pinch does not leave a stone behind
   else if (tool === 'draw') drag = { stroke: [p] };
   else {
-    if (o?.locked || o?.hidden) { o = undefined; selId = null; picked.clear(); }
+    if (o && (o.locked || o.hidden)) { o = undefined; selId = null; picked.clear(); }
     let i = o ? hitStone(o, p) : -1;
     if (i < 0) { // the stone may belong to another design
       const other = shown().find((k) => !k.locked && hitStone(k, p) >= 0);
@@ -591,10 +629,17 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 
 canvas.addEventListener('pointermove', (e) => {
+  if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && fingers.size === 2) {
+    const now = pinchState(), { from, view: v } = pinch, s = Math.max(0.1, Math.min(60, v.s * now.d / from.d)), k = s / v.s;
+    autoFit = false;
+    view = { s, x: now.x - (from.x - v.x) * k, y: now.y - (from.y - v.y) * k };
+    draw();
+  }
   if (!drag) return;
   const p = toMM(e);
   if (drag.pan) { autoFit = false; view.x = e.clientX - drag.pan.x; view.y = e.clientY - drag.pan.y; }
-  else if (drag.stroke) { for (const m of e.getCoalescedEvents?.() || []) drag.stroke.push(toMM(m)); drag.stroke.push(p); }
+  else if (drag.stroke) { for (const m of (e.getCoalescedEvents && e.getCoalescedEvents()) || []) drag.stroke.push(toMM(m)); drag.stroke.push(p); }
   else if (drag.scaling) {
     const k = Math.max(0.05, Math.hypot(p.x - drag.o.x, p.y - drag.o.y) / (drag.d0 || 1));
     drag.preview = { w: drag.o.w * k, h: drag.o.h * k };
@@ -608,11 +653,14 @@ canvas.addEventListener('pointermove', (e) => {
   draw();
 });
 
-canvas.addEventListener('pointerup', () => {
+canvas.addEventListener('pointerup', (e) => {
+  fingers.delete(e.pointerId);
+  if (fingers.size < 2) pinch = null;
   const d = drag, o = selected();
   drag = null;
   if (!d) return;
-  if (d.stroke) finishStroke(d.stroke);
+  if (d.tap) addStone(d.tap);
+  else if (d.stroke) finishStroke(d.stroke);
   else if (d.preview) commit(replaceObj(d.scaling ? regenerate({ ...d.o, ...d.preview }) : { ...d.o, ...d.preview }));
   else if (d.stoneMove && o && picked.size) editStones((s) => ({ ...s, x: s.x + d.stoneMove.x, y: s.y + d.stoneMove.y }));
   else if (d.box) {
@@ -630,7 +678,7 @@ canvas.addEventListener('pointerup', () => {
   }
   draw();
 });
-canvas.addEventListener('pointercancel', () => { drag = null; draw(); });
+canvas.addEventListener('pointercancel', (e) => { fingers.delete(e.pointerId); pinch = null; drag = null; draw(); });
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
   const r = canvas.getBoundingClientRect();
@@ -641,12 +689,12 @@ function finishStroke(raw) {
   const pts = raw.filter((p, i) => !i || Math.hypot(p.x - raw[i - 1].x, p.y - raw[i - 1].y) > 1e-6);
   const length = pts.reduce((t, p, i) => (i ? t + Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y) : 0), 0);
   if (length * view.s < 10) return;
-  const closed = length * view.s > 60 && Math.hypot(pts[0].x - pts.at(-1).x, pts[0].y - pts.at(-1).y) * view.s < 14;
+  const closed = length * view.s > 60 && Math.hypot(pts[0].x - pts.at(-1).x, pts[0].y - pts.at(-1).y) * view.s < 14 * Math.sqrt(reach);
   const c = E.simplify(E.smoothStroke(pts, Math.max(0.5, 4 / view.s), closed), 0.05);
   const b = E.bounds([c]), last = selected();
   addObjects([makeObject('દોરેલી લાઇન', [c], 1, {
     x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2,
-    mode: last?.mode === 'cut' || (closed && last) ? last.mode : 'outline', // an open line has no inside to fill
+    mode: (last && last.mode === 'cut') || (closed && last) ? last.mode : 'outline', // an open line has no inside to fill
   })]);
 }
 
@@ -714,7 +762,8 @@ const nameOf = (o) => (o.text ? o.name : T(o.name));
 /** Creates an element. Fixed texts are translated here; pass a text node for anything the user wrote. */
 function el(tag, props = {}, ...kids) {
   const n = Object.assign(document.createElement(tag), props);
-  for (const k of ['textContent', 'title', 'ariaLabel']) if (typeof props[k] === 'string') n[k] = T(props[k]);
+  for (const k of ['textContent', 'title']) if (typeof props[k] === 'string') n[k] = T(props[k]);
+  if (props.ariaLabel) n.setAttribute('aria-label', T(props.ariaLabel));
   n.append(...kids.map((k) => (typeof k === 'string' ? T(k) : k)));
   return n;
 }
@@ -734,7 +783,7 @@ const selField = (label, value, options, set, disabled) => {
 const swatches = (label, value, set) => el('div', {}, el('label', { textContent: label }),
   el('div', { className: 'swatches' }, ...COLORS.map(([id, name, hex]) => {
     const b = el('button', { title: name, onclick: () => set(id) });
-    b.style.background = hex; b.ariaLabel = T(name); b.ariaPressed = String(value === id);
+    b.style.background = hex; b.setAttribute('aria-label', T(name)); b.setAttribute('aria-pressed', value === id);
     return b;
   })));
 const sizes = Object.entries(E.STONES).map(([k, d]) => [k, `${k} (${d} mm)`]);
@@ -742,7 +791,7 @@ const sizes = Object.entries(E.STONES).map(([k, d]) => [k, `${k} (${d} mm)`]);
 function refreshPanels() {
   const o = selected(), P = $('props');
   P.replaceChildren();
-  if (!o) P.append(el('h2', { textContent: 'સેટિંગ' }), el('p', { className: 'note', textContent: 'ડાબેથી આકાર, લખાણ અથવા SVG ઉમેરો. પછી એને પસંદ કરશો એટલે સેટિંગ અહીં દેખાશે.' }));
+  if (!o) P.append(el('h2', { textContent: 'સેટિંગ' }), el('p', { className: 'note', textContent: doc.objects.length ? 'શીટમાં કોઈ ડિઝાઇન પર ક્લિક કરો, એટલે કૉપી, જોડો અને બીજાં સેટિંગ અહીં ખૂલશે.' : 'ડાબેથી આકાર, લખાણ અથવા SVG ઉમેરો. પછી એને પસંદ કરશો એટલે સેટિંગ અહીં દેખાશે.' }));
   else if (tool === 'edit' && picked.size) {
     const s = o.stones[[...picked][0]];
     P.append(el('h2', { textContent: T('{0} સ્ટોન પસંદ કર્યા', picked.size) }),
@@ -850,7 +899,7 @@ function refreshPanels() {
     el('button', { className: 'wide', textContent: 'અડતા સ્ટોન કાઢો', onclick: removeOverlaps }));
   if (out) $('counts').append(el('p', { className: 'note bad', textContent: T('{0} સ્ટોન શીટની બહાર છે', out) }));
   $('undo').disabled = !undoStack.length; $('redo').disabled = !redoStack.length;
-  for (const b of $('tools').children) { b.classList.toggle('on', b.dataset.tool === tool); b.ariaPressed = String(b.dataset.tool === tool); }
+  for (const b of $('tools').children) { b.classList.toggle('on', b.dataset.tool === tool); b.setAttribute('aria-pressed', b.dataset.tool === tool); }
 }
 function refresh() {
   syncRef();
@@ -868,15 +917,36 @@ function toast(msg) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 5000);
 }
 
+// On small screens the side panels open one at a time under the sheet; on large ones these classes do nothing.
+function showSheet(side) {
+  for (const s of ['left', 'right']) document.body.classList.toggle('show-' + s, s === side);
+  for (const b of $('tabs').children) { b.classList.toggle('on', b.dataset.side === side); b.setAttribute('aria-pressed', b.dataset.side === side); }
+}
+function showMenu(on) { document.body.classList.toggle('menu', on); $('menu').classList.toggle('on', on); $('menu').setAttribute('aria-expanded', on); }
+
+// Offers only fonts this device has. The last entry, its own default font, always works.
+function checkFonts() {
+  const g = document.createElement('canvas').getContext('2d'), width = (f) => { g.font = '40px ' + f; return g.measureText('mmWWii10 Rag').width; };
+  for (const o of [...$('font').options]) {
+    if (o.value && !['monospace', 'serif'].some((base) => width(`"${o.value}", ${base}`) !== width(base))) o.remove();
+  }
+  $('font').selectedIndex = 0;
+}
+
 // ---------- Wiring ----------
+
+for (const b of $('tabs').children) b.onclick = () => showSheet(document.body.classList.contains('show-' + b.dataset.side) ? '' : b.dataset.side);
+$('menu').onclick = () => showMenu(!document.body.classList.contains('menu'));
+for (const b of document.querySelectorAll('header .more')) b.addEventListener('click', () => showMenu(false));
+checkFonts();
 
 function setLanguage(l) {
   LANG = l;
-  try { localStorage.setItem('stone-lang', l); } catch { /* lasts until the page closes */ }
+  try { localStorage.setItem('stone-lang', l); } catch (e) { /* lasts until the page closes */ }
   translatePage();
   $('toast').classList.remove('show');
   $('shapes').replaceChildren(...Object.entries(SHAPES).map(([name, d]) => el('button', { textContent: name, onclick: () => addObject(name, E.parsePath(d), 1) })));
-  for (const b of $('lang').children) { b.classList.toggle('on', b.dataset.lang === l); b.ariaPressed = String(b.dataset.lang === l); }
+  for (const b of $('lang').children) { b.classList.toggle('on', b.dataset.lang === l); b.setAttribute('aria-pressed', b.dataset.lang === l); }
   refreshPanels();
 }
 for (const b of $('lang').children) b.onclick = () => setLanguage(b.dataset.lang);
@@ -889,7 +959,7 @@ $('new').onclick = () => {
 };
 $('open').onclick = () => pickFile('.json', (text) => {
   try { const d = loadDoc(JSON.parse(text)); selId = null; commit(d); dirty = false; fit(); }
-  catch { toast('આ ફાઇલ ખૂલી નહીં. આ ટૂલમાંથી સેવ કરેલી .json ફાઇલ પસંદ કરો.'); }
+  catch (e) { toast('આ ફાઇલ ખૂલી નહીં. આ ટૂલમાંથી સેવ કરેલી .json ફાઇલ પસંદ કરો.'); }
 });
 $('save').onclick = () => { download(JSON.stringify(doc), `design_${stamp()}.json`, 'application/json'); dirty = false; toast('ડિઝાઇન Downloads માં સેવ થઈ.'); };
 $('undo').onclick = () => step(undoStack, redoStack);
@@ -897,7 +967,7 @@ $('redo').onclick = () => step(redoStack, undoStack);
 $('zoomIn').onclick = () => zoomAt(1.25);
 $('zoomOut').onclick = () => zoomAt(0.8);
 $('fit').onclick = fit;
-$('sparkle').onclick = () => { sparkle = !sparkle; $('sparkle').classList.toggle('on', sparkle); $('sparkle').ariaPressed = String(sparkle); draw(); };
+$('sparkle').onclick = () => { sparkle = !sparkle; $('sparkle').classList.toggle('on', sparkle); $('sparkle').setAttribute('aria-pressed', sparkle); draw(); };
 for (const [id, k] of [['sheetW', 'w'], ['sheetH', 'h']]) $(id).onchange = (e) => {
   const v = parseFloat(e.target.value);
   if (!Number.isFinite(v)) return refreshPanels();
@@ -905,12 +975,12 @@ for (const [id, k] of [['sheetW', 'w'], ['sheetH', 'h']]) $(id).onchange = (e) =
   fit();
 };
 $('testSheet').onclick = () => {
-  const size = selected()?.size || 'SS6';
+  const size = (selected() || {}).size || 'SS6';
   download(E.testSheetDXF(size), `test_${size}_mm.dxf`, 'application/dxf');
   toast(T('{0} ટેસ્ટ શીટ: ઉપરથી નીચે કાણાં {1} mm', size, E.TEST_CLEARANCES.map((c) => (E.STONES[size] + c).toFixed(1)).join(', ')));
 };
 addEventListener('beforeunload', (e) => { if (dirty && doc.objects.length) e.preventDefault(); });
 new ResizeObserver(() => (autoFit ? fit() : draw())).observe(canvas);
 
-try { const saved = localStorage.getItem('stone-doc'); if (saved) doc = loadDoc(JSON.parse(saved)); } catch { doc = freshDoc(); }
+try { const saved = localStorage.getItem('stone-doc'); if (saved) doc = loadDoc(JSON.parse(saved)); } catch (e) { doc = freshDoc(); }
 setLanguage(LANG); setTool('select'); refresh(); fit();

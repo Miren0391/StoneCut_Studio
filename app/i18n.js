@@ -25,6 +25,8 @@ const EN = {
   'જાડા અક્ષર': 'Bold', 'લખાણ ઉમેરો': 'Add text', 'ડિઝાઇન યાદી': 'Designs',
   'બતાવો': 'Show', 'છુપાવો': 'Hide', 'લૉક': 'Lock', 'અનલૉક': 'Unlock',
   'છુપાવેલી ડિઝાઇન DXF માં જતી નથી': 'Hidden designs are left out of the DXF', 'લૉક કરેલી ડિઝાઇન માઉસથી ખસતી નથી': 'Locked designs cannot be moved with the mouse',
+  'મેનુ': 'Menu', 'પેનલ': 'Panels', 'ડિવાઇસનો ફોન્ટ': 'Device font',
+  'શીટમાં કોઈ ડિઝાઇન પર ક્લિક કરો, એટલે કૉપી, જોડો અને બીજાં સેટિંગ અહીં ખૂલશે.': 'Click a design on the sheet to open Copy, Join and its other settings here.',
   // sheet
   'ડિઝાઇન શીટ': 'Design sheet', 'નાનું': 'Zoom out', 'મોટું': 'Zoom in', 'આખી શીટ': 'Fit sheet',
   // right side
@@ -81,11 +83,11 @@ const EN = {
 };
 
 let LANG = 'gu';
-try { if (localStorage.getItem('stone-lang') === 'en') LANG = 'en'; } catch { /* keep Gujarati */ }
+try { if (localStorage.getItem('stone-lang') === 'en') LANG = 'en'; } catch (e) { /* keep Gujarati */ }
 
 /** Text in the chosen language. Anything without a translation, such as a customer's name, is left as it is. */
 function T(gu, ...args) {
-  const s = LANG === 'en' && Object.hasOwn(EN, gu) ? EN[gu] : gu;
+  const s = LANG === 'en' && Object.prototype.hasOwnProperty.call(EN, gu) ? EN[gu] : gu;
   return args.length ? s.replace(/\{(\d)\}/g, (_, i) => args[i]) : s;
 }
 
