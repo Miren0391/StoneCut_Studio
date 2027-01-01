@@ -48,6 +48,7 @@ const freshDoc = () => ({
 });
 let doc = freshDoc();
 let undoStack = [], redoStack = [];
+let mateId = null; // second design for joining and cutting
 let selId = null, picked = new Set(), tool = 'select', nextId = 1;
 let view = { s: 2, x: 20, y: 20 }, drag = null, bad = new Set();
 let sparkle = false; // gem look on screen only
@@ -144,6 +145,68 @@ function mirror(o, ax) {
   }
   // An upside-down arch is an arch the other way; mirroring left to right leaves the arch alone.
   return { ...o, contours: g(o.contours), flat: g(o.flat), arc: ax === 'y' && o.arc ? -o.arc : o.arc, rot: -(o.rot || 0), stones: o.stones.map(f), ...(image && { image }) };
+}
+
+// ---------- Joining and cutting shapes ----------
+
+const canCombine = (o) => o && !o.hidden && !o.locked && !o.free && o.contours.length > 0 && o.contours.every((c) => c.closed);
+const matesOf = (o) => (canCombine(o) ? doc.objects.filter((k) => k !== o && canCombine(k)) : []);
+function currentMate(o) {
+  const list = matesOf(o);
+  return list.find((k) => k.id === mateId) || list.find((k) => {
+    const a = objBounds(o), b = objBounds(k);
+    return a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+  }) || list.at(-1);
+}
+
+/**
+ * Combines the areas of two designs. Done on a fine bitmap and traced back with sub-pixel accuracy,
+ * which stays reliable where exact polygon clipping breaks down (shared edges, self-crossing outlines).
+ * op is a canvas compositing mode: source-over = join, destination-out = a minus b,
+ * destination-in = common part, xor = all but the common part. Returns contours in sheet mm.
+ */
+function combineAreas(a, b, op) {
+  const A = objBounds(a), B = objBounds(b), pad = 1;
+  const x0 = Math.min(A.x0, B.x0) - pad, y0 = Math.min(A.y0, B.y0) - pad;
+  const w = Math.max(A.x1, B.x1) + pad - x0, h = Math.max(A.y1, B.y1) + pad - y0, k = Math.min(12, 3000 / Math.max(w, h));
+  const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true });
+  cv.width = Math.ceil(w * k); cv.height = Math.ceil(h * k);
+  const paint = (o) => {
+    const path = new Path2D();
+    for (const c of shaped(o)) { c.pts.forEach((p, i) => path[i ? 'lineTo' : 'moveTo']((p.x + o.x - x0) * k, (p.y + o.y - y0) * k)); path.closePath(); }
+    g.fill(path, 'evenodd');
+  };
+  paint(a); g.globalCompositeOperation = op; paint(b);
+  const rgba = g.getImageData(0, 0, cv.width, cv.height).data, val = new Uint8Array(cv.width * cv.height);
+  for (let i = 0; i < val.length; i++) val[i] = rgba[i * 4 + 3];
+  // Where edges coincide, xor leaves exactly half coverage; a higher level keeps that from becoming a sliver.
+  return E.traceBitmap(val, cv.width, cv.height, op === 'xor' ? 150 : 127.5)
+    .map((c) => E.simplify(c, 0.15))
+    .map((c) => ({ closed: true, pts: c.pts.map((p) => ({ x: (p.x + 0.5) / k + x0, y: (p.y + 0.5) / k + y0 })) }))
+    .filter((c) => c.pts.length > 2 && E.area(c) > 0.5);
+}
+
+function combine(op) {
+  const o = selected(), m = currentMate(o);
+  if (!m) return;
+  const world = combineAreas(o, m, op);
+  if (!world.length) return toast('કંઈ બચતું નથી. બંને આકાર એકબીજા પર મૂકીને ફરી કરો.');
+  // Back into the first design's own frame, so its angle, size and photo colours carry on working.
+  const r = -(o.rot || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), kx = o.w / o.bw, ky = o.h / o.bh;
+  const local = world.map((k) => ({ closed: true, pts: k.pts.map((p) => {
+    const x = p.x - o.x, y = p.y - o.y;
+    return { x: (x * c - y * s) / kx, y: (x * s + y * c) / ky };
+  }) }));
+  const b = E.bounds(local), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+  const n = regenerate({
+    ...o, baked: false, text: undefined, arc: undefined, flat: undefined, bw: b.w, bh: b.h, w: b.w * kx, h: b.h * ky,
+    x: o.x + cx * kx * c + cy * ky * s, y: o.y - cx * kx * s + cy * ky * c,
+    contours: local.map((k) => ({ closed: true, pts: k.pts.map((p) => ({ x: p.x - cx, y: p.y - cy })) })),
+    ...(o.image && { image: { ...o.image, ox: o.image.ox + cx, oy: o.image.oy + cy } }),
+  });
+  mateId = null; picked.clear();
+  commit({ ...doc, objects: doc.objects.filter((k) => k !== m).map((k) => (k === o ? n : k)) });
+  toast(o.baked || m.baked ? 'થઈ ગયું. સ્ટોન ફરી ગોઠવાયા છે, એટલે હાથથી કરેલા સુધારા ગયા. પાછું લેવા Ctrl+Z.' : 'થઈ ગયું. પાછું લેવા Ctrl+Z.');
 }
 
 function removeOverlaps() {
@@ -408,6 +471,7 @@ function draw() {
   }
   ctx.strokeStyle = '#7b8596'; ctx.lineWidth = px; ctx.strokeRect(0, 0, w, h);
 
+  const mate = tool === 'select' && selected() && currentMate(selected());
   let idx = 0;
   for (const obj of shown()) {
     const isSel = obj.id === selId, o = isSel && drag?.preview ? { ...obj, ...drag.preview } : obj;
@@ -435,6 +499,11 @@ function draw() {
       ctx.strokeRect(b.x0, b.y0, b.w, b.h); ctx.setLineDash([]);
       if (!o.baked && !o.locked) { ctx.fillStyle = '#4cc38a'; ctx.fillRect(b.x1 - 5 * px, b.y1 - 5 * px, 10 * px, 10 * px); }
     }
+  }
+  if (mate && !drag) {
+    const b = objBounds(mate);
+    ctx.setLineDash([2 * px, 4 * px]); ctx.strokeStyle = '#7cc4ff'; ctx.lineWidth = 1.5 * px;
+    ctx.strokeRect(b.x0, b.y0, b.w, b.h); ctx.setLineDash([]);
   }
   if (drag?.stroke) {
     ctx.beginPath(); drag.stroke.forEach((p) => ctx.lineTo(p.x, p.y));
@@ -491,6 +560,11 @@ canvas.addEventListener('pointerdown', (e) => {
     if (o && !o.baked && !o.locked && !o.hidden) {
       const b = objBounds(o);
       if (Math.hypot(p.x - b.x1, p.y - b.y1) * view.s < 11) { drag = { scaling: true, d0: Math.hypot(p.x - o.x, p.y - o.y), o }; return; }
+    }
+    if (e.shiftKey && o) { // Shift+click picks the second design
+      const q = hitObject(p);
+      if (matesOf(o).includes(q)) { mateId = q.id; refreshPanels(); draw(); }
+      return;
     }
     o = hitObject(p);
     selId = o ? o.id : null; picked.clear();
@@ -714,6 +788,18 @@ function refreshPanels() {
             setProp({ image: { ...o.image, colors }, stones });
           })));
       });
+    }
+    const mates = matesOf(o);
+    if (mates.length) {
+      const names = mates.map((k) => [String(k.id), k.name]);
+      const act = (label, op, title) => el('button', { className: 'wide', textContent: label, title, onclick: () => combine(op) });
+      P.append(el('h2', { textContent: 'આકાર જોડો / કાપો' }),
+        selField('બીજી ડિઝાઇન (અથવા Shift + ક્લિક)', String(currentMate(o).id), names, (id) => { mateId = +id; refreshPanels(); draw(); }),
+        el('div', { className: 'row2' },
+          act('જોડો', 'source-over', 'બંનેને ભેગા કરીને એક આકાર બનાવો'),
+          act('આમાંથી કાપો', 'destination-out', 'પસંદ કરેલી ડિઝાઇનમાંથી બીજી ડિઝાઇન જેટલો ભાગ કાપો'),
+          act('ફક્ત વચ્ચેનો ભાગ', 'destination-in', 'બંને જ્યાં ભેગા થાય એટલો જ ભાગ રાખો'),
+          act('વચ્ચેનો ભાગ કાઢો', 'xor', 'બંને જ્યાં ભેગા થાય એ ભાગ કાઢો')));
     }
     const place = (patch) => commit(replaceObj({ ...o, ...patch }));
     P.append(el('div', { className: 'row2' },
