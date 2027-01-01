@@ -41,6 +41,7 @@
 </header>
 
 <aside id="left">
+  <button class="close sheetClose" title="બંધ કરો" aria-label="બંધ કરો"></button>
   <h2>ઉમેરો</h2>
   <div class="grid3" id="shapes"></div>
   <button id="importPhoto" class="wide">ફોટામાંથી ડિઝાઇન</button>
@@ -98,6 +99,7 @@
   <button id="qDelete">કાઢી નાખો</button>
 </div>
 <div id="welcome" hidden>
+  <button class="close" id="welcomeClose" title="બંધ કરો" aria-label="બંધ કરો"></button>
   <h1>શું બનાવવું છે?</h1>
   <div class="starts">
     <button id="wShape">આકાર</button>
@@ -109,6 +111,7 @@
 <div id="toast" role="status"></div></main>
 
 <aside id="right">
+  <button class="close sheetClose" title="બંધ કરો" aria-label="બંધ કરો"></button>
   <div id="props"></div>
   <h2>સ્ટોનની ગણતરી</h2>
   <div id="counts"></div>
@@ -130,7 +133,8 @@
 </nav>
 
 <dialog id="photo" aria-labelledby="photoTitle">
-  <h2 id="photoTitle">ફોટામાંથી સ્ટોન ડિઝાઇન</h2>
+  <button class="close" data-close title="બંધ કરો" aria-label="બંધ કરો"></button>
+  <h2 id="photoTitle" tabindex="-1" autofocus>ફોટામાંથી સ્ટોન ડિઝાઇન</h2>
   <div class="photoGrid">
     <div>
       <label>ફોટાનો પ્રકાર
@@ -166,7 +170,8 @@
 </dialog>
 
 <dialog id="exportBox" aria-labelledby="exTitle">
-  <h2 id="exTitle">DXF એક્સપોર્ટ</h2>
+  <button class="close" data-close title="બંધ કરો" aria-label="બંધ કરો"></button>
+  <h2 id="exTitle" tabindex="-1" autofocus>DXF એક્સપોર્ટ</h2>
   <p id="exInfo"></p>
   <label class="check"><input type="radio" name="exKind" value="one" checked> એક જ DXF (દરેક સાઇઝ અને રંગનું અલગ લેયર)</label>
   <label class="check"><input type="radio" name="exKind" value="split"> દરેક સાઇઝ અને રંગની અલગ DXF (ZIP માં)</label>
@@ -176,7 +181,8 @@
 </dialog>
 
 <dialog id="mockBox" aria-labelledby="mockTitle">
-  <h2 id="mockTitle">કપડા પર કેવું લાગશે</h2>
+  <button class="close" data-close title="બંધ કરો" aria-label="બંધ કરો"></button>
+  <h2 id="mockTitle" tabindex="-1" autofocus>કપડા પર કેવું લાગશે</h2>
   <div class="mockGrid">
     <div>
       <label>કપડાનો રંગ<input id="mockColor" type="color" value="#17181c"></label>
@@ -193,7 +199,8 @@
 </dialog>
 
 <dialog id="orderBox" aria-labelledby="orTitle">
-  <h2 id="orTitle">કામની શીટ અને ખર્ચ</h2>
+  <button class="close" data-close title="બંધ કરો" aria-label="બંધ કરો"></button>
+  <h2 id="orTitle" tabindex="-1" autofocus>કામની શીટ અને ખર્ચ</h2>
   <div class="row2">
     <label>ગ્રાહક / કામનું નામ<input id="orName" type="text"></label>
     <label>કેટલા પીસ<input id="orQty" type="number" min="1" max="100000" value="1"></label>

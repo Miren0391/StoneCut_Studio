@@ -149,6 +149,15 @@ input[type=color] { height: 34px; padding: 3px; }
   position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 430px; max-width: calc(100% - 20px); max-height: calc(100% - 12px); overflow-y: auto; padding: 18px 20px 24px;
   background: linear-gradient(160deg, #1d3035, var(--panel) 60%); border: 1px solid #05090a; border-radius: 18px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 14px 34px rgba(0, 0, 0, .6);
 }
+.close { float: right; position: sticky; top: 4px; z-index: 2; width: 36px; height: 36px; padding: 0; margin: 4px 0 -40px 10px; border-radius: 50%; } /* takes no height, so nothing beside it gets narrower */
+.close .icon { margin: 0; vertical-align: middle; }
+#welcome .close { margin: -6px -8px -34px 8px; }
+#welcome h1, dialog h2:first-of-type { padding-right: 40px; outline: none; }
+#welcome h1 { padding-left: 40px; min-height: 36px; }
+dialog .close { margin-right: -8px; }
+aside .sheetClose { display: none; }
+@keyframes look { 0%, 60% { box-shadow: 0 0 0 3px var(--gold); } 30%, 100% { box-shadow: 0 0 0 3px rgba(245, 184, 61, 0); } }
+.look { border-radius: 10px; animation: look 1.3s; }
 #welcome h1 { font-size: 21px; line-height: 1.3; margin: 0 0 14px; text-align: center; }
 .starts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-gap: 13px 11px; gap: 13px 11px; }
 .starts button { padding: 14px 6px 11px; font-size: 15px; font-weight: 600; white-space: normal; }
@@ -195,6 +204,8 @@ dialog canvas { background: #0b1214; border-radius: 6px; display: block; width: 
   #lang button { flex: 1; }
   #left, #right { display: none; grid-area: sheet; height: 46vh; border: 0; border-radius: 16px 16px 0 0; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12); }
   .show-left #left, .show-right #right { display: block; }
+  aside .sheetClose { display: block; }
+  #left > h2:first-of-type, #props > h2:first-child { padding-right: 50px; }
   #tools, #tabs { position: fixed; z-index: 4; left: 0; right: 0; margin: 0; padding: 3px; display: flex; border-radius: 0; background: #0a1113; box-shadow: none; }
   #tools { bottom: 46px; bottom: calc(46px + env(safe-area-inset-bottom, 0px)); height: 46px; border-top: 1px solid #05090a; }
   #tabs { bottom: 0; height: 46px; height: calc(46px + env(safe-area-inset-bottom, 0px)); padding-bottom: 3px; padding-bottom: calc(3px + env(safe-area-inset-bottom, 0px)); }
@@ -205,7 +216,7 @@ dialog canvas { background: #0b1214; border-radius: 6px; display: block; width: 
   #zoomBar { right: 6px; bottom: 6px; }
   .show-left #zoomBar, .show-right #zoomBar, .show-left #quick, .show-right #quick, .menu #quick, .show-left #welcome, .menu #welcome, .empty #zoomBar { display: none; } /* little room then; two fingers or the wheel still zoom */
   #welcome { padding: 12px 12px 18px; }
-  #welcome h1 { font-size: 18px; margin-bottom: 9px; }
+  #welcome h1 { font-size: 18px; margin: 0 0 8px; }
   .starts button { padding: 9px 4px 7px; font-size: 14px; }
   .starts .icon { width: 24px; height: 24px; margin-bottom: 3px; }
   .tile { min-height: 0; }
@@ -226,7 +237,7 @@ dialog canvas { background: #0b1214; border-radius: 6px; display: block; width: 
   body { grid-template: "head head" auto "main sheet" minmax(0, 1fr) "bar bar" 46px / minmax(0, 1fr) auto; }
   body { --bar: 46px; grid-template: "head head" auto "main sheet" minmax(0, 1fr) "bar bar" calc(var(--bar) + env(safe-area-inset-bottom, 0px)) / minmax(0, 1fr) auto; }
   #left, #right { width: 270px; height: auto; border-radius: 0; border-left: 1px solid #05090a; }
-  #welcome h1 { display: none; }
+  #welcome h1 { font-size: 16px; }
   .starts { grid-gap: 9px; gap: 9px; }
   #tools { right: 36%; bottom: 0; bottom: env(safe-area-inset-bottom, 0px); }
   #tabs { left: 64%; }
@@ -240,6 +251,8 @@ dialog canvas { background: #0b1214; border-radius: 6px; display: block; width: 
 /* Fingers need bigger targets, and iPhones zoom the page into any field with text under 16px */
 @media (pointer: coarse) {
   button { min-height: 40px; }
+  .close { width: 40px; height: 40px; margin-bottom: -44px; }
+  #welcome .close { margin-bottom: -38px; }
   input, select, textarea, label input, label select { font-size: 16px; min-height: 40px; }
   label.check { min-height: 40px; }
   input[type=range] { height: 40px; }

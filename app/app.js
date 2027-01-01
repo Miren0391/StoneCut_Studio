@@ -75,6 +75,7 @@ const freshDoc = () => ({
 });
 let doc = freshDoc();
 let undoStack = [], redoStack = [];
+let welcomeClosed = false; // the start card stays away once closed, until New or the next visit
 let mateId = null; // second design for joining and cutting
 let selId = null, picked = new Set(), tool = 'select', nextId = 1;
 let view = { s: 2, x: 20, y: 20 }, drag = null, bad = new Set();
@@ -648,6 +649,8 @@ function pinchState() {
 }
 canvas.addEventListener('pointerdown', (e) => {
   canvas.focus({ preventScroll: true });
+  showMenu(false);
+  if (!welcomeClosed && !doc.objects.length) { welcomeClosed = true; refreshPanels(); }
   reach = e.pointerType === 'touch' ? 2.4 : 1;
   if (e.pointerType === 'touch') {
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -802,7 +805,7 @@ addEventListener('keydown', (e) => {
   else if (mod && key === 's') { e.preventDefault(); $('save').click(); }
   else if (mod && key === 'd') { e.preventDefault(); duplicate(); }
   else if (key === 'delete' || key === 'backspace') removeSelection();
-  else if (key === 'escape') { picked.clear(); refresh(); }
+  else if (key === 'escape') { welcomeClosed = true; picked.clear(); showMenu(false); refresh(); }
   else if (key.startsWith('arrow') && document.activeElement === canvas && selected() && !selected().locked) {
     e.preventDefault();
     const d = e.shiftKey ? 5 : 0.5, dx = { arrowleft: -d, arrowright: d }[key] || 0, dy = { arrowup: -d, arrowdown: d }[key] || 0;
@@ -1036,7 +1039,9 @@ $('addText').onclick = () => busy('લખાણ બને છે…', addText);
 $('importSvg').onclick = () => pickFile('.svg,image/svg+xml', importSVG);
 $('new').onclick = () => {
   if (doc.objects.length && !confirm(T('હાલની ડિઝાઇન બંધ કરીને નવી શરૂ કરવી છે?'))) return;
+  welcomeClosed = false; setTool('select');
   commit({ ...freshDoc(), holes: doc.holes, sheet: doc.sheet }); // measured hole sizes carry over
+  fit();
 };
 $('open').onclick = () => pickFile('.json', (text) => {
   try { const d = loadDoc(JSON.parse(text)); selId = null; commit(d); dirty = false; fit(); }

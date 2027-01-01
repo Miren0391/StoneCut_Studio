@@ -30,6 +30,19 @@ const PROBE = `(() => {
     if (n.tagName === 'BUTTON' && !n.classList.contains('name') && (n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 2)) out.push(name + ': text is cut');
     if (n.tagName === 'BUTTON' && matchMedia('(pointer: coarse)').matches && !n.closest('.swatches') && r.height < 38) out.push(name + ': too small for a finger, ' + Math.round(r.height));
   }
+  for (const g of (top || document.body).querySelectorAll('.starts, .photoGrid, .mockGrid, .row2, .swatches')) {
+    if (!g.getClientRects().length) continue;
+    const p = g.parentElement, s = getComputedStyle(p), room = p.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+    if (g.getBoundingClientRect().width < room - 12 && !g.matches('.photoGrid, .mockGrid')) out.push((g.id || g.className) + ': narrower than its window');
+  }
+  for (const x of document.querySelectorAll('.close')) {
+    const a = x.getBoundingClientRect(), box = x.parentElement;
+    if (!x.getClientRects().length || box.scrollTop) continue;
+    for (const n of box.querySelectorAll('button, input, select, textarea, canvas')) {
+      const b = n.getBoundingClientRect();
+      if (n !== x && b.width && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push('the X lies over ' + (n.id || n.textContent));
+    }
+  }
   if (top) { const r = top.getBoundingClientRect(); if (r.left < -1 || r.right > W + 1 || r.top < -1 || r.bottom > H + 1) out.push('window is off the screen'); }
   else {
     const c = document.getElementById('canvas').getBoundingClientRect();
@@ -73,6 +86,26 @@ async function main() {
     await sleep(700);
   };
   const touch = (type, pts) => edge.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+  const closing = async (label) => { // everything that opens must close, in each way people try
+    report(label, await edge.run(`const bad = []; const ok = (v, t) => { if (!v) bad.push(t); }; window.confirm = () => true;
+      const card = () => !$('welcome').hidden, fresh = () => { $('new').click(); ok(card(), 'New does not bring the start card back'); }, W = (e) => getComputedStyle(e).display !== 'none';
+      const phone = W($('tabs'));
+      fresh(); $('welcomeClose').click(); ok(!card(), 'the X does not close the start card'); refresh(); ok(!card(), 'the start card comes back by itself');
+      fresh(); $('wText').click(); ok(!card() && document.activeElement === $('text'), 'name or text: card stays or no cursor in the text box');
+      fresh(); $('wShape').click(); ok(!card() && (!phone || document.body.classList.contains('show-left')), 'shape: card stays or shapes do not show');
+      fresh(); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); ok(!card(), 'Esc does not close the start card');
+      fresh(); const pc = $('canvas').getBoundingClientRect(); const down = document.createEvent('Event'); down.initEvent('pointerdown', true, true); Object.assign(down, { clientX: pc.left + 5, clientY: pc.top + 5, pointerId: 77, button: 1, pointerType: 'mouse' }); $('canvas').setPointerCapture = () => {}; $('canvas').dispatchEvent(down); drag = null; ok(!card(), 'pressing the sheet does not close the start card');
+      view = { s: 1, x: 400, y: 300 }; autoFit = false; fresh(); ok(Math.abs(view.x * 2 + doc.sheet.w * view.s - $('canvas').clientWidth) < 2, 'the sheet is not in the middle behind the card');
+      if (phone) for (const s of ['left', 'right']) { showSheet(s); document.querySelector('#' + s + ' .close').click(); ok(!W($(s)), s + ' panel does not close'); }
+      $('wSample').click(); await busyNow; ok(!card() && doc.objects.length === 4, 'sample');
+      for (const [button, id] of [['export', 'exportBox'], ['mockup', 'mockBox'], ['order', 'orderBox']]) {
+        for (const b of [...$(id).querySelectorAll('[data-close]')]) { $(button).click(); ok($(id).hasAttribute('open'), id + ' does not open'); b.click(); ok(!$(id).hasAttribute('open'), id + ' does not close'); }
+        ok($(id).querySelectorAll('[data-close]').length === 2, id + ' has no X');
+      }
+      const c = document.createElement('canvas'); c.width = c.height = 60; c.getContext('2d').fillRect(10, 10, 40, 40); await openPhoto(await new Promise((r) => c.toBlob(r)), 'x');
+      $('photo').querySelector('.close').click(); ok(!$('photo').hasAttribute('open'), 'photo window does not close');
+      dirty = false; localStorage.clear(); dirty = false; return bad;`));
+  };
   const byTouch = async (label) => { // add by button, move with a finger, pinch, draw, place one stone
     const at = (id) => edge.run(`const r = ${id}.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2];`);
     const tap = async (id) => { const p = await at(id); await touch('touchStart', [p]); await touch('touchEnd', []); await sleep(250); };
@@ -117,10 +150,13 @@ async function main() {
       await edge.run(`dirty = false; localStorage.clear();`);
     }
     await restart();
+    await open(1280, 720, false); await closing('closing, computer');
+    await open(390, 844, true); await closing('closing, phone');
     await open(390, 844, true, 3); await byTouch('touch phone');
     await restart();
     const { identifier } = await edge.send('Page.addScriptToEvaluateOnNewDocument', { source: OLD });
     await open(360, 640, true); await byTouch('old phone');
+    await open(360, 640, true); await closing('closing, old phone');
     await open(1280, 720, false);
     report('old browser', await edge.run(`const bad = []; const ok = (v, t) => { if (!v) bad.push(t); };
       ok(window.STONE_READY && getComputedStyle($('tooOld')).display === 'none', 'did not start'); ok(!('letterSpacing' in $('canvas').getContext('2d')), 'the old-browser test itself is not set up');
