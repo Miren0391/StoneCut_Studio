@@ -18,12 +18,12 @@ $('export').onclick = () => {
   if (!stones.length && !cuts.length) return toast('પહેલાં કોઈ ડિઝાઇન ઉમેરો.');
   const out = outside(stones).length, cutOut = cuts.some((c) => c.pts.some((p) => p.x < 0 || p.y < 0 || p.x > doc.sheet.w || p.y > doc.sheet.h));
   const warn = [];
-  if (bad.size) warn.push(`${bad.size} સ્ટોન એકબીજાને અડે છે, ત્યાં શીટ ફાટી શકે.`);
-  if (out) warn.push(`${out} સ્ટોન શીટની બહાર છે.`);
-  if (cutOut) warn.push('કટ લાઇન શીટની બહાર જાય છે.');
+  if (bad.size) warn.push(T('{0} સ્ટોન એકબીજાને અડે છે, ત્યાં શીટ ફાટી શકે.', bad.size));
+  if (out) warn.push(T('{0} સ્ટોન શીટની બહાર છે.', out));
+  if (cutOut) warn.push(T('કટ લાઇન શીટની બહાર જાય છે.'));
   const hidden = doc.objects.length - shown().length;
-  if (hidden) warn.push(`${hidden} છુપાવેલી ડિઝાઇન ફાઇલમાં નહીં આવે.`);
-  $('exInfo').textContent = `${stones.length} સ્ટોન, ${groupStones(stones).length} સાઇઝ/રંગ${cuts.length ? `, ${cuts.length} કટ લાઇન` : ''}. શીટ ${doc.sheet.w} × ${doc.sheet.h} mm.`;
+  if (hidden) warn.push(T('{0} છુપાવેલી ડિઝાઇન ફાઇલમાં નહીં આવે.', hidden));
+  $('exInfo').textContent = T('{0} સ્ટોન, {1} સાઇઝ/રંગ, {2} કટ લાઇન. શીટ {3} × {4} mm.', stones.length, groupStones(stones).length, cuts.length, doc.sheet.w, doc.sheet.h);
   $('exWarn').textContent = warn.join(' ');
   $('exportBox').showModal();
 };
@@ -79,7 +79,7 @@ $('exGo').onclick = () => {
     g.translate(W * $('mockX').value / 100, H * $('mockY').value / 100); g.scale(k, k);
     g.translate(-(b.x0 + b.x1) / 2, -(b.y0 + b.y1) / 2);
     drawGems(g, stones);
-    $('mockNote').textContent = photo ? 'ફોટા પર કદ અંદાજે ગોઠવો.' : 'કદ 100 પર હોય ત્યારે M સાઇઝ ટી-શર્ટ સામે અંદાજે સાચું માપ.';
+    $('mockNote').textContent = T(photo ? 'ફોટા પર કદ અંદાજે ગોઠવો.' : 'કદ 100 પર હોય ત્યારે M સાઇઝ ટી-શર્ટ સામે અંદાજે સાચું માપ.');
   }
 
   $('mockup').onclick = () => {
@@ -115,7 +115,8 @@ $('exGo').onclick = () => {
   }
   function show() {
     const r = calc();
-    $('orTotal').textContent = `કુલ સ્ટોન: ${r.rows.reduce((t, k) => t + k.need, 0).toLocaleString('en-IN')} · સ્ટોન ખર્ચ: ${money(r.stones)} · મજૂરી: ${money(r.labour)} · કુલ: ${money(r.total)} (પીસ દીઠ ${money(r.total / r.qty)})`;
+    $('orTotal').textContent = T('કુલ સ્ટોન: {0} · સ્ટોન ખર્ચ: {1} · મજૂરી: {2} · કુલ: {3} (પીસ દીઠ {4})',
+      r.rows.reduce((t, k) => t + k.need, 0).toLocaleString('en-IN'), money(r.stones), money(r.labour), money(r.total), money(r.total / r.qty));
   }
   $('order').onclick = () => {
     if (!allStones().length) return toast('પહેલાં કોઈ ડિઝાઇન ઉમેરો.');
@@ -151,9 +152,9 @@ $('exGo').onclick = () => {
       table.append(el('tr', {}, el('td', { textContent: k.size }), el('td', {}, dot, COLOR[k.color].name), ...[k.one, k.need, money(k.cost)].map((t) => el('td', { textContent: t }))));
     }
     $('printSheet').replaceChildren(
-      el('h1', { textContent: $('orName').value.trim() || 'સ્ટોન ડિઝાઇન' }),
-      el('div', { textContent: `${new Date().toLocaleDateString('en-IN')} · ${r.qty} પીસ · ડિઝાઇન ${b.w.toFixed(0)} × ${b.h.toFixed(0)} mm · શીટ ${doc.sheet.w} × ${doc.sheet.h} mm` }),
-      img, table, el('p', { textContent: `સ્ટોન ${money(r.stones)} + મજૂરી ${money(r.labour)} = કુલ ${money(r.total)}` }));
+      el('h1', {}, document.createTextNode($('orName').value.trim() || T('સ્ટોન ડિઝાઇન'))),
+      el('div', { textContent: T('{0} · {1} પીસ · ડિઝાઇન {2} × {3} mm · શીટ {4} × {5} mm', new Date().toLocaleDateString('en-IN'), r.qty, b.w.toFixed(0), b.h.toFixed(0), doc.sheet.w, doc.sheet.h) }),
+      img, table, el('p', { textContent: T('સ્ટોન {0} + મજૂરી {1} = કુલ {2}', money(r.stones), money(r.labour), money(r.total)) }));
     await img.decode();
     $('orderBox').close();
     print();
@@ -180,3 +181,22 @@ $('refW').onchange = (e) => {
   if (v >= 10) commit({ ...doc, ref: { ...doc.ref, k: Math.min(5000, v) / doc.ref.w } }); else refreshPanels();
 };
 $('refRemove').onclick = () => { const { ref, ...rest } = doc; commit(rest); };
+
+// ---------- Guide ----------
+
+// The PDFs are kept inside scripts, loaded only when asked for: a plain link to a PDF opens instead of
+// downloading when the tool runs from a file (.bat). Built by `npm run guide`.
+$('guide').onclick = async () => {
+  const key = 'GUIDE_' + LANG;
+  if (!window[key]) {
+    await new Promise((done) => {
+      const s = document.createElement('script');
+      s.src = `guide-${LANG}.js`; s.onload = s.onerror = done;
+      document.head.append(s);
+    });
+  }
+  if (!window[key]) return toast('ગાઇડ ખૂલી નહીં. પેજ રિફ્રેશ કરીને ફરી કરો.');
+  const bytes = Uint8Array.from(atob(window[key]), (c) => c.charCodeAt(0));
+  download(bytes, `Stone-Designer-Guide-${LANG}.pdf`, 'application/pdf');
+  toast('ગાઇડ Downloads માં આવી.');
+};

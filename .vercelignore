@@ -3,3 +3,5 @@ tests
 test-sheets
 dev-server.js
 *.bat
+tools
+README.md

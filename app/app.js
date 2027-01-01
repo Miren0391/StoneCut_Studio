@@ -222,7 +222,7 @@ function removeOverlaps() {
   if (!n) return toast('કોઈ સ્ટોન અડતા નથી.');
   picked.clear();
   commit({ ...doc, objects: doc.objects.map((o) => (gone.has(o.id) ? { ...o, baked: true, stones: o.stones.filter((_, i) => !gone.get(o.id).has(i)) } : o)) });
-  toast(`${n} અડતા સ્ટોન કાઢ્યા. ઉપરની ડિઝાઇન આખી રાખી છે.`);
+  toast(T('{0} અડતા સ્ટોન કાઢ્યા. ઉપરની ડિઝાઇન આખી રાખી છે.', n));
 }
 
 // ---------- Import ----------
@@ -279,7 +279,7 @@ function importSVG(text, name) {
   const tooBig = b.w > doc.sheet.w || b.h > doc.sheet.h;
   addObject(name, contours, tooBig ? 0.9 * Math.min(doc.sheet.w, doc.sheet.h) / max : 1);
   if (tooBig) toast('ડિઝાઇન શીટથી મોટી હતી એટલે નાની કરી છે. જમણે સાચું માપ લખો.');
-  else if (skipped) toast(skipped + ' ભાગ આવ્યા નથી (લખાણ, ફોટો અથવા લિંક). એને path માં ફેરવીને ફરી લાવો.');
+  else if (skipped) toast(T('{0} ભાગ આવ્યા નથી (લખાણ, ફોટો અથવા લિંક). એને path માં ફેરવીને ફરી લાવો.', skipped));
 }
 
 function toPathData(el) {
@@ -709,9 +709,13 @@ function duplicate() {
 
 // ---------- Panels ----------
 
+// Names the tool gave are translated; what the user typed is not.
+const nameOf = (o) => (o.text ? o.name : T(o.name));
+/** Creates an element. Fixed texts are translated here; pass a text node for anything the user wrote. */
 function el(tag, props = {}, ...kids) {
   const n = Object.assign(document.createElement(tag), props);
-  n.append(...kids);
+  for (const k of ['textContent', 'title', 'ariaLabel']) if (typeof props[k] === 'string') n[k] = T(props[k]);
+  n.append(...kids.map((k) => (typeof k === 'string' ? T(k) : k)));
   return n;
 }
 const numField = (label, value, min, max, stepBy, set, disabled) => {
@@ -730,7 +734,7 @@ const selField = (label, value, options, set, disabled) => {
 const swatches = (label, value, set) => el('div', {}, el('label', { textContent: label }),
   el('div', { className: 'swatches' }, ...COLORS.map(([id, name, hex]) => {
     const b = el('button', { title: name, onclick: () => set(id) });
-    b.style.background = hex; b.ariaLabel = name; b.ariaPressed = String(value === id);
+    b.style.background = hex; b.ariaLabel = T(name); b.ariaPressed = String(value === id);
     return b;
   })));
 const sizes = Object.entries(E.STONES).map(([k, d]) => [k, `${k} (${d} mm)`]);
@@ -741,12 +745,12 @@ function refreshPanels() {
   if (!o) P.append(el('h2', { textContent: 'સેટિંગ' }), el('p', { className: 'note', textContent: 'ડાબેથી આકાર, લખાણ અથવા SVG ઉમેરો. પછી એને પસંદ કરશો એટલે સેટિંગ અહીં દેખાશે.' }));
   else if (tool === 'edit' && picked.size) {
     const s = o.stones[[...picked][0]];
-    P.append(el('h2', { textContent: `${picked.size} સ્ટોન પસંદ કર્યા` }),
+    P.append(el('h2', { textContent: T('{0} સ્ટોન પસંદ કર્યા', picked.size) }),
       selField('સાઇઝ', s.size, sizes, (size) => editStones((k) => ({ ...k, size }))),
       swatches('રંગ', s.color, (color) => editStones((k) => ({ ...k, color }))),
       el('button', { className: 'wide', textContent: 'આ સ્ટોન કાઢી નાખો', onclick: removeSelection }));
   } else {
-    P.append(el('h2', { textContent: o.name }));
+    P.append(el('h2', {}, document.createTextNode(nameOf(o))));
     if (o.baked && !o.free) {
       P.append(el('p', { className: 'note', textContent: 'સ્ટોન હાથથી સુધારેલા છે, એટલે માપ અને ગોઠવણી લૉક છે.' }),
         el('button', { className: 'wide', textContent: 'ફરી આપોઆપ ગોઠવો', onclick: () => setProp({ baked: false }) }));
@@ -791,7 +795,7 @@ function refreshPanels() {
     }
     const mates = matesOf(o);
     if (mates.length) {
-      const names = mates.map((k) => [String(k.id), k.name]);
+      const names = mates.map((k) => [String(k.id), nameOf(k)]);
       const act = (label, op, title) => el('button', { className: 'wide', textContent: label, title, onclick: () => combine(op) });
       P.append(el('h2', { textContent: 'આકાર જોડો / કાપો' }),
         selField('બીજી ડિઝાઇન (અથવા Shift + ક્લિક)', String(currentMate(o).id), names, (id) => { mateId = +id; refreshPanels(); draw(); }),
@@ -814,22 +818,22 @@ function refreshPanels() {
 
   const toggle = (k, prop) => commit({ ...doc, objects: doc.objects.map((m) => (m.id === k.id ? { ...m, [prop]: !m[prop] } : m)) });
   $('objects').replaceChildren(...doc.objects.map((k) => el('li', {}, el('button', {
-    textContent: `${k.name} · ${k.stones.length}`, className: 'name' + (k.id === selId ? ' on' : '') + (k.hidden ? ' off' : ''),
+    textContent: `${nameOf(k)} · ${k.stones.length}`, className: 'name' + (k.id === selId ? ' on' : '') + (k.hidden ? ' off' : ''),
     onclick: () => { selId = k.id; picked.clear(); refresh(); },
   }), el('button', { textContent: k.hidden ? 'બતાવો' : 'છુપાવો', title: 'છુપાવેલી ડિઝાઇન DXF માં જતી નથી', onclick: () => toggle(k, 'hidden') }),
-  el('button', { textContent: k.locked ? 'ખોલો' : 'લૉક', title: 'લૉક કરેલી ડિઝાઇન માઉસથી ખસતી નથી', onclick: () => toggle(k, 'locked') }))));
+  el('button', { textContent: k.locked ? 'અનલૉક' : 'લૉક', title: 'લૉક કરેલી ડિઝાઇન માઉસથી ખસતી નથી', onclick: () => toggle(k, 'locked') }))));
   $('refBox').hidden = !doc.ref;
   if (doc.ref) { $('refOpacity').value = doc.ref.opacity * 100; $('refW').value = Math.round(doc.ref.w * doc.ref.k); }
   $('sheetW').value = doc.sheet.w; $('sheetH').value = doc.sheet.h;
   $('holes').replaceChildren(...Object.entries(E.STONES).map(([k, d]) => {
-    const i = el('input', { type: 'number', step: 0.05, min: d, max: d + 2, value: doc.holes[k], ariaLabel: k + ' કાણું' });
+    const i = el('input', { type: 'number', step: 0.05, min: d, max: d + 2, value: doc.holes[k], ariaLabel: T('{0} કાણું', k) });
     i.onchange = () => {
       const v = parseFloat(i.value);
       if (!Number.isFinite(v)) return refreshPanels();
       const holes = { ...doc.holes, [k]: Math.min(d + 2, Math.max(d, v)) };
       commit({ ...doc, holes, objects: doc.objects.map((o) => regenerate(o, holes)) });
     };
-    return el('div', { className: 'holeRow' }, `${k} (સ્ટોન ${d})`, i);
+    return el('div', { className: 'holeRow' }, T('{0} (સ્ટોન {1})', k, d), i);
   }));
 
   const stones = allStones(), groups = new Map(), out = outside(stones).length;
@@ -838,13 +842,13 @@ function refreshPanels() {
   for (const [k, n] of [...groups].sort()) {
     const [size, color] = k.split('|'), dot = el('span', { className: 'dot' });
     dot.style.background = COLOR[color].hex;
-    table.append(el('tr', {}, el('td', {}, dot, `${size} ${COLOR[color].name}`), el('td', { textContent: n })));
+    table.append(el('tr', {}, el('td', {}, dot, `${size} ${T(COLOR[color].name)}`), el('td', { textContent: n })));
   }
   table.append(el('tr', {}, el('td', { textContent: 'કુલ' }), el('td', { textContent: stones.length })));
   $('counts').replaceChildren(table);
-  if (bad.size) $('counts').append(el('p', { className: 'note bad', textContent: `${bad.size} સ્ટોન એકબીજાને અડે છે` }),
+  if (bad.size) $('counts').append(el('p', { className: 'note bad', textContent: T('{0} સ્ટોન એકબીજાને અડે છે', bad.size) }),
     el('button', { className: 'wide', textContent: 'અડતા સ્ટોન કાઢો', onclick: removeOverlaps }));
-  if (out) $('counts').append(el('p', { className: 'note bad', textContent: `${out} સ્ટોન શીટની બહાર છે` }));
+  if (out) $('counts').append(el('p', { className: 'note bad', textContent: T('{0} સ્ટોન શીટની બહાર છે', out) }));
   $('undo').disabled = !undoStack.length; $('redo').disabled = !redoStack.length;
   for (const b of $('tools').children) { b.classList.toggle('on', b.dataset.tool === tool); b.ariaPressed = String(b.dataset.tool === tool); }
 }
@@ -860,20 +864,27 @@ function setTool(t) {
 }
 let toastTimer;
 function toast(msg) {
-  $('toast').textContent = msg; $('toast').classList.add('show');
+  $('toast').textContent = T(msg); $('toast').classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 5000);
 }
 
 // ---------- Wiring ----------
 
-for (const [name, d] of Object.entries(SHAPES)) {
-  $('shapes').append(el('button', { textContent: name, onclick: () => addObject(name, E.parsePath(d), 1) }));
+function setLanguage(l) {
+  LANG = l;
+  try { localStorage.setItem('stone-lang', l); } catch { /* lasts until the page closes */ }
+  translatePage();
+  $('toast').classList.remove('show');
+  $('shapes').replaceChildren(...Object.entries(SHAPES).map(([name, d]) => el('button', { textContent: name, onclick: () => addObject(name, E.parsePath(d), 1) })));
+  for (const b of $('lang').children) { b.classList.toggle('on', b.dataset.lang === l); b.ariaPressed = String(b.dataset.lang === l); }
+  refreshPanels();
 }
+for (const b of $('lang').children) b.onclick = () => setLanguage(b.dataset.lang);
 for (const b of $('tools').children) b.onclick = () => setTool(b.dataset.tool);
 $('addText').onclick = addText;
 $('importSvg').onclick = () => pickFile('.svg,image/svg+xml', importSVG);
 $('new').onclick = () => {
-  if (doc.objects.length && !confirm('હાલની ડિઝાઇન બંધ કરીને નવી શરૂ કરવી છે?')) return;
+  if (doc.objects.length && !confirm(T('હાલની ડિઝાઇન બંધ કરીને નવી શરૂ કરવી છે?'))) return;
   commit({ ...freshDoc(), holes: doc.holes, sheet: doc.sheet }); // measured hole sizes carry over
 };
 $('open').onclick = () => pickFile('.json', (text) => {
@@ -896,10 +907,10 @@ for (const [id, k] of [['sheetW', 'w'], ['sheetH', 'h']]) $(id).onchange = (e) =
 $('testSheet').onclick = () => {
   const size = selected()?.size || 'SS6';
   download(E.testSheetDXF(size), `test_${size}_mm.dxf`, 'application/dxf');
-  toast(`${size} ટેસ્ટ શીટ: ઉપરથી નીચે કાણાં ${E.TEST_CLEARANCES.map((c) => (E.STONES[size] + c).toFixed(1)).join(', ')} mm`);
+  toast(T('{0} ટેસ્ટ શીટ: ઉપરથી નીચે કાણાં {1} mm', size, E.TEST_CLEARANCES.map((c) => (E.STONES[size] + c).toFixed(1)).join(', ')));
 };
 addEventListener('beforeunload', (e) => { if (dirty && doc.objects.length) e.preventDefault(); });
 new ResizeObserver(() => (autoFit ? fit() : draw())).observe(canvas);
 
 try { const saved = localStorage.getItem('stone-doc'); if (saved) doc = loadDoc(JSON.parse(saved)); } catch { doc = freshDoc(); }
-setTool('select'); refresh(); fit();
+setLanguage(LANG); setTool('select'); refresh(); fit();

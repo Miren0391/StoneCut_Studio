@@ -98,8 +98,8 @@
     }
     $('phAdd').disabled = !result;
     $('phInfo').textContent = result
-      ? `${result.o.stones.length} સ્ટોન, ${Math.round(width)} × ${Math.round(result.o.h)} mm` + (result.o.h > doc.sheet.h || width > doc.sheet.w ? '. શીટથી મોટું છે, પહોળાઈ ઘટાડો.' : '')
-      : 'કંઈ મળ્યું નહીં. ઉપરના સ્લાઇડર બદલી જુઓ.';
+      ? T('{0} સ્ટોન, {1} × {2} mm', result.o.stones.length, Math.round(width), Math.round(result.o.h)) + (result.o.h > doc.sheet.h || width > doc.sheet.w ? '. ' + T('શીટથી મોટું છે, પહોળાઈ ઘટાડો.') : '')
+      : T('કંઈ મળ્યું નહીં. ઉપરના સ્લાઇડર બદલી જુઓ.');
     paint($('phPrev'), (g, W, H) => {
       if (!result) return;
       const { o } = result, s = Math.min((W - 16) / o.w, (H - 16) / o.h);
