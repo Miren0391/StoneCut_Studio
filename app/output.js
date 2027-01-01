@@ -27,7 +27,7 @@ $('export').onclick = () => {
   $('exWarn').textContent = warn.join(' ');
   $('exportBox').showModal();
 };
-$('exGo').onclick = () => {
+$('exGo').onclick = () => busy('DXF ફાઇલ બને છે…', () => {
   const stones = allStones(), cuts = cutLines(), border = $('exBorder').checked;
   const dxf = (list, lines) => E.toDXF(list, doc.holes, doc.sheet, { border, cuts: lines });
   if (document.querySelector('[name=exKind]:checked').value === 'one') {
@@ -40,7 +40,7 @@ $('exGo').onclick = () => {
   }
   $('exportBox').close();
   toast('ફાઇલ Downloads માં આવી. કટર સોફ્ટવેરમાં યુનિટ mm રાખો.');
-};
+});
 
 // ---------- Garment preview ----------
 
@@ -92,7 +92,7 @@ $('exGo').onclick = () => {
     try { photo = await createImageBitmap(f); } catch (e) { return toast('આ ફોટો ખૂલ્યો નહીં.'); }
     $('mockSize').value = 100; paint();
   }, true);
-  $('mockSave').onclick = () => c.toBlob((blob) => download(blob, `preview_${stamp()}.png`, 'image/png'));
+  $('mockSave').onclick = () => busy('ફોટો બને છે…', () => new Promise((done) => c.toBlob((blob) => { download(blob, `preview_${stamp()}.png`, 'image/png'); done(); })));
 })();
 
 // ---------- Work order ----------
@@ -143,7 +143,7 @@ $('exGo').onclick = () => {
     drawGems(g, stones);
     return { src: c.toDataURL('image/png'), b };
   }
-  $('orPrint').onclick = async () => {
+  $('orPrint').onclick = () => busy('કામની શીટ બને છે…', async () => {
     const r = calc(), { src, b } = picture(), img = el('img', { src, alt: '' });
     const table = el('table', {}, el('tr', {}, ...['સાઇઝ', 'રંગ', 'એક પીસમાં', 'કુલ જોઈશે', 'ખર્ચ'].map((t) => el('th', { textContent: t }))));
     for (const k of r.rows) {
@@ -157,8 +157,7 @@ $('exGo').onclick = () => {
       img, table, el('p', { textContent: T('સ્ટોન {0} + મજૂરી {1} = કુલ {2}', money(r.stones), money(r.labour), money(r.total)) }));
     await img.decode();
     $('orderBox').close();
-    print();
-  };
+  }).then(() => print());
 })();
 
 // ---------- Photo under the sheet, to trace by hand ----------
@@ -186,7 +185,7 @@ $('refRemove').onclick = () => { const { ref, ...rest } = doc; commit(rest); };
 
 // The PDFs are kept inside scripts, loaded only when asked for: a plain link to a PDF opens instead of
 // downloading when the tool runs from a file (.bat). Built by `npm run guide`.
-$('guide').onclick = async () => {
+$('guide').onclick = () => busy('ગાઇડ આવે છે…', async () => {
   const key = 'GUIDE_' + LANG;
   if (!window[key]) {
     await new Promise((done) => {
@@ -199,6 +198,7 @@ $('guide').onclick = async () => {
   const bytes = Uint8Array.from(atob(window[key]), (c) => c.charCodeAt(0));
   download(bytes, `Stone-Designer-Guide-${LANG}.pdf`, 'application/pdf');
   toast('ગાઇડ Downloads માં આવી.');
-};
+});
 
 window.STONE_READY = true; // checked in compat.js
+$('busy').hidden = true; // it shows "opening" until here

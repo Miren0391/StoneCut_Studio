@@ -47,6 +47,12 @@ const EN = {
   'ડાબું-જમણું ઊલટાવો': 'Flip left-right', 'ઉપર-નીચે ઊલટાવો': 'Flip up-down', 'કૉપી': 'Copy', 'કાઢી નાખો': 'Delete',
   'શીટ (mm)': 'Sheet (mm)', 'કાણાંનું માપ (mm)': 'Hole size (mm)', '{0} (સ્ટોન {1})': '{0} (stone {1})', '{0} કાણું': '{0} hole', 'ટેસ્ટ શીટ DXF': 'Test sheet DXF',
   'સ્ટોનની ગણતરી': 'Stone count', 'કુલ': 'Total', '{0} સ્ટોન એકબીજાને અડે છે': '{0} stones touch each other', '{0} સ્ટોન શીટની બહાર છે': '{0} stones are off the sheet', 'અડતા સ્ટોન કાઢો': 'Remove touching stones',
+  // start and quick buttons
+  'શું બનાવવું છે?': 'What would you like to make?', 'આકાર': 'A shape', 'નામ કે લખાણ': 'A name or text', 'ફોટો કે લોગો': 'A photo or logo', 'નમૂનો જુઓ': 'See a sample',
+  'ઝડપી બટન': 'Quick buttons', 'વચ્ચે': 'Centre', 'ઊલટાવો': 'Flip', 'નમૂનો બને છે…': 'Making the sample…', 'નમૂનો તૈયાર છે. રંગ, માપ કે લખાણ બદલી જુઓ.': 'The sample is ready. Try changing its colours, size or text.',
+  // waiting
+  'ટૂલ ખૂલે છે…': 'Opening the tool…', 'આકાર બને છે…': 'Making the shape…', 'લખાણ બને છે…': 'Making the text…', 'ફાઇલ ખૂલે છે…': 'Opening the file…',
+  'સ્ટોન ગોઠવાય છે…': 'Placing the stones…', 'DXF ફાઇલ બને છે…': 'Making the DXF file…', 'ફોટો બને છે…': 'Making the picture…', 'કામની શીટ બને છે…': 'Making the work order…', 'ગાઇડ આવે છે…': 'Getting the guide…',
   // messages
   'આ ડિઝાઇનમાં કોઈ લીટી મળી નહીં.': 'No lines were found in this design.', 'કંઈ બચતું નથી. બંને આકાર એકબીજા પર મૂકીને ફરી કરો.': 'Nothing is left. Place the two shapes over each other and try again.',
   'થઈ ગયું. સ્ટોન ફરી ગોઠવાયા છે, એટલે હાથથી કરેલા સુધારા ગયા. પાછું લેવા Ctrl+Z.': 'Done. Stones were laid out again, so hand edits are gone. Ctrl+Z to undo.', 'થઈ ગયું. પાછું લેવા Ctrl+Z.': 'Done. Ctrl+Z to undo.',

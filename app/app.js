@@ -37,6 +37,33 @@ const SHAPES = {
   'લીટી': 'M0 0H100',
 };
 
+// ---------- Waiting ----------
+
+// Runs slow work behind a moving "please wait" card. Until it is done every click and key is swallowed,
+// and asking again for anything is ignored, so impatient clicking cannot start the same job twice.
+let busyNow = null;
+function busy(text, work) {
+  if (busyNow) return busyNow;
+  const box = $('busy');
+  $('busyText').textContent = T(text);
+  (document.querySelector('dialog[open]') || document.body).appendChild(box); // an open window covers the page, so go inside it
+  box.hidden = false;
+  const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+  busyNow = (async () => {
+    try {
+      await pause(40); // let the card be drawn before the work holds up the page
+      return await work();
+    } finally {
+      await pause(40); // clicks made meanwhile arrive now and must still hit the cover
+      document.body.appendChild(box);
+      box.hidden = true;
+      busyNow = null;
+    }
+  })();
+  return busyNow;
+}
+addEventListener('keydown', (e) => { if (busyNow) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+
 // ---------- State ----------
 // Objects and their stone arrays are replaced, never mutated, so an undo step is a shallow copy.
 
@@ -51,7 +78,9 @@ let undoStack = [], redoStack = [];
 let mateId = null; // second design for joining and cutting
 let selId = null, picked = new Set(), tool = 'select', nextId = 1;
 let view = { s: 2, x: 20, y: 20 }, drag = null, bad = new Set();
-let sparkle = false; // gem look on screen only
+let sparkle = true; // gem look on screen only
+try { sparkle = localStorage.getItem('stone-sparkle') !== 'off'; } catch (e) { /* keep it on */ }
+const afterRefresh = []; // extra screen parts that follow the selection, see ui.js
 let dirty = false, autoFit = true; // keep the whole sheet in view until the user zooms or pans
 
 const selected = () => doc.objects.find((o) => o.id === selId);
@@ -408,10 +437,17 @@ function loadDoc(d) {
   return { ...d, holes };
 }
 
+// Blob.text() is missing before Chrome 76 and Safari 14.
+const readText = (file) => new Promise((done, fail) => {
+  const r = new FileReader();
+  r.onload = () => done(r.result); r.onerror = () => fail(r.error);
+  r.readAsText(file);
+});
+
 function pickFile(accept, done, asFile = false) {
   const f = $('file');
   f.accept = accept; f.value = '';
-  f.onchange = async () => { const x = f.files[0]; if (x) done(asFile ? x : await x.text(), x.name.replace(/\.[^.]+$/, '')); };
+  f.onchange = () => { const x = f.files[0]; if (x) busy('ફાઇલ ખૂલે છે…', async () => done(asFile ? x : await readText(x), x.name.replace(/\.[^.]+$/, ''))); };
   f.click();
 }
 
@@ -457,6 +493,20 @@ function drawGems(g, stones) {
   });
 }
 
+const gemURLs = {};
+const gemURL = (color) => gemURLs[color] || (gemURLs[color] = gem(color).toDataURL());
+
+// All stones of one colour go into a single path: several times faster than drawing them one by one.
+function drawFlat(g, dots) {
+  const byColor = new Map();
+  for (const d of dots) { if (!byColor.has(d.color)) byColor.set(d.color, []); byColor.get(d.color).push(d); }
+  byColor.forEach((list, color) => {
+    g.beginPath();
+    for (const d of list) { g.moveTo(d.x + d.r, d.y); g.arc(d.x, d.y, d.r, 0, 7); }
+    g.fillStyle = COLOR[color].hex; g.fill();
+  });
+}
+
 const refImage = new Image();
 refImage.onload = () => draw();
 function syncRef() { if (doc.ref && refImage.src !== doc.ref.src) refImage.src = doc.ref.src; }
@@ -473,23 +523,25 @@ function draw() {
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#16181d'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#0b1214'; ctx.fillRect(0, 0, W, H);
   ctx.translate(view.x, view.y); ctx.scale(view.s, view.s);
   const px = 1 / view.s, { w, h } = doc.sheet;
-  ctx.fillStyle = '#23272f'; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#04090a'; ctx.fillRect(5 * px, 7 * px, w, h); // the sheet lies a little above the table
+  ctx.fillStyle = '#18262a'; ctx.fillRect(0, 0, w, h);
   if (doc.ref && refImage.complete && refImage.naturalWidth) {
     const r = doc.ref, rw = r.w * r.k, rh = r.h * r.k;
     ctx.globalAlpha = r.opacity; ctx.drawImage(refImage, (w - rw) / 2, (h - rh) / 2, rw, rh); ctx.globalAlpha = 1;
   }
-  for (const [gap, col] of [[10, '#2e333d'], [50, '#414855']]) {
+  for (const [gap, col] of [[10, '#213338'], [50, '#33494f']]) {
     if (gap * view.s < 6) continue;
     ctx.beginPath();
     for (let x = gap; x < w; x += gap) { ctx.moveTo(x, 0); ctx.lineTo(x, h); }
     for (let y = gap; y < h; y += gap) { ctx.moveTo(0, y); ctx.lineTo(w, y); }
     ctx.strokeStyle = col; ctx.lineWidth = px; ctx.stroke();
   }
-  ctx.strokeStyle = '#7b8596'; ctx.lineWidth = px; ctx.strokeRect(0, 0, w, h);
+  ctx.strokeStyle = '#6f8a90'; ctx.lineWidth = px; ctx.strokeRect(0, 0, w, h);
 
+  const seen = { x0: -view.x * px, y0: -view.y * px, x1: (W - view.x) * px, y1: (H - view.y) * px };
   const mate = tool === 'select' && selected() && currentMate(selected());
   let idx = 0;
   for (const obj of shown()) {
@@ -499,24 +551,35 @@ function draw() {
       c.pts.forEach((p, i) => (i ? ctx.lineTo(p.x + o.x, p.y + o.y) : ctx.moveTo(p.x + o.x, p.y + o.y)));
       if (c.closed) ctx.closePath();
     }
-    ctx.strokeStyle = o.mode === 'cut' ? '#ffa94d' : isSel ? '#4cc38a' : '#68707e'; ctx.lineWidth = o.mode === 'cut' ? 2 * px : px;
+    ctx.strokeStyle = o.mode === 'cut' ? '#ffa94d' : isSel ? '#3fd6bd' : '#5f777d'; ctx.lineWidth = o.mode === 'cut' ? 2 * px : px;
     if (!sparkle || o.mode === 'cut') ctx.stroke();
+    const flat = [], marks = [];
     obj.stones.forEach((s, i) => {
       const k = idx++;
       if (drag && drag.scaling && isSel) return; // stones are laid out again when the drag ends
       const mv = isSel && drag && drag.stoneMove && picked.has(i) ? drag.stoneMove : { x: 0, y: 0 };
       const x = s.x + o.x + mv.x, y = s.y + o.y + mv.y, r = E.STONES[s.size] / 2;
-      if (sparkle) ctx.drawImage(gem(s.color, i % 3), x - r, y - r, 2 * r, 2 * r);
-      else { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = COLOR[s.color].hex; ctx.fill(); }
-      if (!sparkle && view.s * r > 3) { ctx.beginPath(); ctx.arc(x - r * .3, y - r * .3, r * .25, 0, 7); ctx.fillStyle = '#ffffffb0'; ctx.fill(); }
-      if (bad.has(k) && !drag) { ctx.beginPath(); ctx.arc(x, y, r + 1.5 * px, 0, 7); ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 2.5 * px; ctx.stroke(); }
+      if (x + r < seen.x0 || x - r > seen.x1 || y + r < seen.y0 || y - r > seen.y1) return;
+      // Facets cannot be seen on stones of a few pixels, so those are drawn plain.
+      if (sparkle && view.s * r > 2.2) ctx.drawImage(gem(s.color, i % 3), x - r, y - r, 2 * r, 2 * r);
+      else flat.push({ x, y, r, color: s.color });
+      if (bad.has(k) && !drag) marks.push({ x, y, r: r + 1.5 * px });
       if (isSel && picked.has(i)) { ctx.beginPath(); ctx.arc(x, y, r + 3 * px, 0, 7); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * px; ctx.stroke(); }
     });
+    drawFlat(ctx, flat);
+    if (marks.length) {
+      ctx.beginPath();
+      for (const m of marks) { ctx.moveTo(m.x + m.r, m.y); ctx.arc(m.x, m.y, m.r, 0, 7); }
+      ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 2.5 * px; ctx.stroke();
+    }
     if (isSel && tool === 'select') {
       const b = objBounds(o);
-      ctx.setLineDash([5 * px, 4 * px]); ctx.strokeStyle = '#4cc38a'; ctx.lineWidth = px;
+      ctx.setLineDash([5 * px, 4 * px]); ctx.strokeStyle = '#3fd6bd'; ctx.lineWidth = px;
       ctx.strokeRect(b.x0, b.y0, b.w, b.h); ctx.setLineDash([]);
-      if (!o.baked && !o.locked) { ctx.fillStyle = '#4cc38a'; ctx.fillRect(b.x1 - 5 * px, b.y1 - 5 * px, 10 * px, 10 * px); }
+      if (!o.baked && !o.locked) {
+        ctx.beginPath(); ctx.arc(b.x1, b.y1, 7 * px, 0, 7); ctx.fillStyle = '#f5b83d'; ctx.fill();
+        ctx.strokeStyle = '#0b1214'; ctx.lineWidth = 2 * px; ctx.stroke();
+      }
     }
   }
   if (mate && !drag) {
@@ -526,7 +589,7 @@ function draw() {
   }
   if (drag && drag.stroke) {
     ctx.beginPath(); drag.stroke.forEach((p) => ctx.lineTo(p.x, p.y));
-    ctx.strokeStyle = '#4cc38a'; ctx.lineWidth = 2 * px; ctx.stroke();
+    ctx.strokeStyle = '#3fd6bd'; ctx.lineWidth = 2 * px; ctx.stroke();
   }
   if (drag && drag.box) {
     const { a, b } = drag.box;
@@ -549,8 +612,9 @@ function zoomAt(f, cx = canvas.clientWidth / 2, cy = canvas.clientHeight / 2) {
 }
 function fit() {
   autoFit = true;
-  const W = canvas.clientWidth, H = canvas.clientHeight, s = Math.max(0.1, Math.min((W - 40) / doc.sheet.w, (H - 40) / doc.sheet.h));
-  view = { s, x: (W - doc.sheet.w * s) / 2, y: (H - doc.sheet.h * s) / 2 };
+  const W = canvas.clientWidth, H = canvas.clientHeight, top = H > 360 ? 62 : 20; // room for the quick buttons
+  const s = Math.max(0.1, Math.min((W - 40) / doc.sheet.w, (H - top - 20) / doc.sheet.h));
+  view = { s, x: (W - doc.sheet.w * s) / 2, y: top + (H - top - 20 - doc.sheet.h * s) / 2 };
   draw();
 }
 
@@ -783,7 +847,7 @@ const selField = (label, value, options, set, disabled) => {
 const swatches = (label, value, set) => el('div', {}, el('label', { textContent: label }),
   el('div', { className: 'swatches' }, ...COLORS.map(([id, name, hex]) => {
     const b = el('button', { title: name, onclick: () => set(id) });
-    b.style.background = hex; b.setAttribute('aria-label', T(name)); b.setAttribute('aria-pressed', value === id);
+    b.style.backgroundColor = hex; b.style.backgroundImage = `url(${gemURL(id)})`; b.setAttribute('aria-label', T(name)); b.setAttribute('aria-pressed', value === id);
     return b;
   })));
 const sizes = Object.entries(E.STONES).map(([k, d]) => [k, `${k} (${d} mm)`]);
@@ -845,7 +909,7 @@ function refreshPanels() {
     const mates = matesOf(o);
     if (mates.length) {
       const names = mates.map((k) => [String(k.id), nameOf(k)]);
-      const act = (label, op, title) => el('button', { className: 'wide', textContent: label, title, onclick: () => combine(op) });
+      const act = (label, op, title) => el('button', { className: 'wide', textContent: label, title, onclick: () => busy('આકાર બને છે…', () => combine(op)) });
       P.append(el('h2', { textContent: 'આકાર જોડો / કાપો' }),
         selField('બીજી ડિઝાઇન (અથવા Shift + ક્લિક)', String(currentMate(o).id), names, (id) => { mateId = +id; refreshPanels(); draw(); }),
         el('div', { className: 'row2' },
@@ -900,6 +964,7 @@ function refreshPanels() {
   if (out) $('counts').append(el('p', { className: 'note bad', textContent: T('{0} સ્ટોન શીટની બહાર છે', out) }));
   $('undo').disabled = !undoStack.length; $('redo').disabled = !redoStack.length;
   for (const b of $('tools').children) { b.classList.toggle('on', b.dataset.tool === tool); b.setAttribute('aria-pressed', b.dataset.tool === tool); }
+  for (const f of afterRefresh) f();
 }
 function refresh() {
   syncRef();
@@ -940,18 +1005,29 @@ $('menu').onclick = () => showMenu(!document.body.classList.contains('menu'));
 for (const b of document.querySelectorAll('header .more')) b.addEventListener('click', () => showMenu(false));
 checkFonts();
 
+// A shape drawn in little stones, for its button.
+const ICON_COLORS = ['gold', 'aqua', 'pink', 'mint', 'red', 'yellow', 'sky', 'magenta', 'orange', 'gold', 'crystal', 'aqua', 'green', 'silver'];
+function shapeIcon(name, d) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), size = 34, color = ICON_COLORS[Object.keys(SHAPES).indexOf(name) % ICON_COLORS.length];
+  c.width = c.height = size * 2;
+  const shape = E.parsePath(d), b = E.bounds(shape), k = (size * 2 - 10) / Math.max(b.w, b.h);
+  const put = (p) => ({ x: (p.x - (b.x0 + b.x1) / 2) * k + size, y: (p.y - (b.y0 + b.y1) / 2) * k + size });
+  for (const s of shape) for (const p of E.outlinePoints({ closed: s.closed, pts: s.pts.map(put) }, 8.6)) g.drawImage(gem(color), p.x - 4, p.y - 4, 8, 8);
+  return c;
+}
+
 function setLanguage(l) {
   LANG = l;
   try { localStorage.setItem('stone-lang', l); } catch (e) { /* lasts until the page closes */ }
   translatePage();
   $('toast').classList.remove('show');
-  $('shapes').replaceChildren(...Object.entries(SHAPES).map(([name, d]) => el('button', { textContent: name, onclick: () => addObject(name, E.parsePath(d), 1) })));
+  $('shapes').replaceChildren(...Object.entries(SHAPES).map(([name, d]) => el('button', { className: 'tile', onclick: () => addObject(name, E.parsePath(d), 1) }, shapeIcon(name, d), el('span', { textContent: name }))));
   for (const b of $('lang').children) { b.classList.toggle('on', b.dataset.lang === l); b.setAttribute('aria-pressed', b.dataset.lang === l); }
   refreshPanels();
 }
 for (const b of $('lang').children) b.onclick = () => setLanguage(b.dataset.lang);
 for (const b of $('tools').children) b.onclick = () => setTool(b.dataset.tool);
-$('addText').onclick = addText;
+$('addText').onclick = () => busy('લખાણ બને છે…', addText);
 $('importSvg').onclick = () => pickFile('.svg,image/svg+xml', importSVG);
 $('new').onclick = () => {
   if (doc.objects.length && !confirm(T('હાલની ડિઝાઇન બંધ કરીને નવી શરૂ કરવી છે?'))) return;
@@ -967,7 +1043,13 @@ $('redo').onclick = () => step(redoStack, undoStack);
 $('zoomIn').onclick = () => zoomAt(1.25);
 $('zoomOut').onclick = () => zoomAt(0.8);
 $('fit').onclick = fit;
-$('sparkle').onclick = () => { sparkle = !sparkle; $('sparkle').classList.toggle('on', sparkle); $('sparkle').setAttribute('aria-pressed', sparkle); draw(); };
+function showSparkle() { $('sparkle').classList.toggle('on', sparkle); $('sparkle').setAttribute('aria-pressed', sparkle); }
+showSparkle();
+$('sparkle').onclick = () => {
+  sparkle = !sparkle;
+  try { localStorage.setItem('stone-sparkle', sparkle ? 'on' : 'off'); } catch (e) { /* lasts until the page closes */ }
+  showSparkle(); draw();
+};
 for (const [id, k] of [['sheetW', 'w'], ['sheetH', 'h']]) $(id).onchange = (e) => {
   const v = parseFloat(e.target.value);
   if (!Number.isFinite(v)) return refreshPanels();

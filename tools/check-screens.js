@@ -127,14 +127,27 @@ async function main() {
       ${STATES.start} ${STATES.settings} ok(doc.objects.length === 2, 'shapes'); combine('source-over'); ok(doc.objects.length === 1 && !bad.size, 'join');
       $('text').value = 'શ્રી ગણેશ'; $('spacing').value = 0; addText(); const a = selected(); $('spacing').value = 30; addText(); const b = selected(); ok(a.stones.length > 50 && b.w / b.h > a.w / a.h * 1.1, 'text with spacing');
       ok(syllables('શ્રી ગણેશ').join('|') === 'શ્રી| |ગ|ણે|શ', 'syllables: ' + syllables('શ્રી ગણેશ').join('|'));
-      ${STATES.photo} ok($('photo').hasAttribute('open') && !$('phAdd').disabled, 'photo'); $('phAdd').click(); ok(!$('photo').hasAttribute('open'), 'photo window stays open');
-      ${STATES.export.replace("$('photo').close(); ", '')} ok($('exportBox').hasAttribute('open'), 'export'); $('exGo').click(); dirty = false; localStorage.clear(); return bad;`));
+      ${STATES.photo} ok($('photo').hasAttribute('open') && !$('phAdd').disabled, 'photo'); $('phAdd').click(); await busyNow; ok(!$('photo').hasAttribute('open'), 'photo window stays open');
+      ${STATES.export.replace("$('photo').close(); ", '')} ok($('exportBox').hasAttribute('open'), 'export'); $('exGo').click(); await busyNow; ok(!$('exportBox').hasAttribute('open') && $('busy').hidden, 'export does not finish'); dirty = false; localStorage.clear(); return bad;`));
     await edge.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
     await edge.send('Page.addScriptToEvaluateOnNewDocument', { source: `addEventListener('DOMContentLoaded', () => { window.STONE_READY = false; });` });
     await open(800, 600, false);
-    report('much too old', await edge.run(`return getComputedStyle($('tooOld')).display === 'block' ? [] : ['no message to update the browser'];`));
+    report('tool that did not start', await edge.run(`return getComputedStyle($('tooOld')).display === 'block' ? [] : ['no message to update the browser'];`));
+    // Slow internet and an impatient user: the card shows, and four clicks give one file.
+    await restart();
+    await open(390, 844, true);
+    await edge.send('Network.enable');
+    await edge.send('Network.emulateNetworkConditions', { offline: false, latency: 300, downloadThroughput: 400 * 1024, uploadThroughput: 100 * 1024 });
+    report('impatient clicking', await edge.run(`const bad = []; let files = 0; HTMLAnchorElement.prototype.click = () => { files++; };
+      showMenu(true); const g = $('guide'), r = g.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      g.click(); await new Promise((r) => setTimeout(r, 600));
+      if ($('busy').hidden || +getComputedStyle(document.querySelector('#busy .card')).opacity < 1) bad.push('no waiting card');
+      for (let i = 0; i < 3; i++) { if (!document.elementFromPoint(x, y).closest('#busy')) bad.push('the button can still be pressed'); g.click(); }
+      window.waiting = busyNow.then(() => { window.files = files; }); return bad;`));
+    if (shots) fs.writeFileSync(path.join(shots, 'waiting.jpg'), Buffer.from((await edge.send('Page.captureScreenshot', { format: 'jpeg', quality: 80 })).data, 'base64'));
+    report('impatient clicking', await edge.run(`await window.waiting; return window.files === 1 && $('busy').hidden ? [] : ['files made: ' + window.files];`));
   } finally { await edge.close(); server.kill(); }
-  console.log(problems ? problems + ' problems' : `All ${SCREENS.length} screens are fine in both languages; touch and old-browser runs passed.`);
+  console.log(problems ? problems + ' problems' : `All ${SCREENS.length} screens are fine in both languages; touch, old-browser and slow-internet runs passed.`);
   process.exit(problems ? 1 : 0);
 }
 main().catch((e) => { console.error(e); process.exit(1); });

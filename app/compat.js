@@ -62,6 +62,8 @@
 
   // The last script sets STONE_READY. If it never ran, the browser could not understand the tool.
   window.addEventListener('load', function () {
-    if (!window.STONE_READY) document.getElementById('tooOld').style.display = 'block';
+    if (window.STONE_READY) return;
+    document.getElementById('tooOld').style.display = 'block';
+    document.getElementById('busy').style.display = 'none';
   });
 })();

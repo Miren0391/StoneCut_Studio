@@ -3,21 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#20242b">
+<meta name="theme-color" content="#121e21">
 <title>સ્ટોન ડિઝાઇનર</title>
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="tooOld" data-notr>આ બ્રાઉઝર બહુ જૂનું છે. Chrome, Edge, Firefox અથવા Safari નું નવું વર્ઝન વાપરો.<br>This browser is too old. Please use a newer version of Chrome, Edge, Firefox or Safari.</div>
+<div id="tooOld" data-notr>ટૂલ ખૂલ્યું નહીં. પેજ રિફ્રેશ કરો. તો પણ ન ખૂલે તો Chrome, Edge, Firefox અથવા Safari નું નવું વર્ઝન વાપરો.<br>The tool did not open. Refresh the page. If that does not help, use a newer version of Chrome, Edge, Firefox or Safari.</div>
+<div id="busy" role="status"><div class="card"><span class="spin"></span><span id="busyText">ટૂલ ખૂલે છે…</span></div></div>
 <header>
+  <img id="logo" src="icon.svg" alt="" width="28" height="28">
   <strong>સ્ટોન ડિઝાઇનર</strong>
   <button class="more" id="new">નવું</button>
   <button class="more" id="open">ખોલો</button>
   <button class="more" id="save">સેવ કરો</button>
   <span class="sep"></span>
-  <button id="undo" title="Ctrl+Z">પાછું લો</button>
-  <button id="redo" title="Ctrl+Y">ફરી કરો</button>
+  <button id="undo" class="iconOnly" title="Ctrl+Z">પાછું લો</button>
+  <button id="redo" class="iconOnly" title="Ctrl+Y">ફરી કરો</button>
   <span class="sep"></span>
   <div class="seg" id="tools" role="group" aria-label="ટૂલ">
     <button data-tool="select">ડિઝાઇન ખસેડો</button>
@@ -88,20 +90,38 @@
   <output id="zoom"></output>
   <button id="zoomIn" aria-label="મોટું">+</button>
   <button id="fit">આખી શીટ</button>
-</div><div id="toast" role="status"></div></main>
+</div>
+<div id="quick" role="group" aria-label="ઝડપી બટન" hidden>
+  <button id="qCopy">કૉપી</button>
+  <button id="qCentre">વચ્ચે</button>
+  <button id="qFlip">ઊલટાવો</button>
+  <button id="qDelete">કાઢી નાખો</button>
+</div>
+<div id="welcome" hidden>
+  <h1>શું બનાવવું છે?</h1>
+  <div class="starts">
+    <button id="wShape">આકાર</button>
+    <button id="wText">નામ કે લખાણ</button>
+    <button id="wPhoto">ફોટો કે લોગો</button>
+    <button id="wSample">નમૂનો જુઓ</button>
+  </div>
+</div>
+<div id="toast" role="status"></div></main>
 
 <aside id="right">
   <div id="props"></div>
+  <h2>સ્ટોનની ગણતરી</h2>
+  <div id="counts"></div>
   <h2>શીટ (mm)</h2>
   <div class="row2">
     <label>પહોળાઈ<input id="sheetW" type="number" min="20" max="3000"></label>
     <label>ઊંચાઈ<input id="sheetH" type="number" min="20" max="3000"></label>
   </div>
-  <h2>કાણાંનું માપ (mm)</h2>
-  <div id="holes"></div>
-  <button id="testSheet" class="wide">ટેસ્ટ શીટ DXF</button>
-  <h2>સ્ટોનની ગણતરી</h2>
-  <div id="counts"></div>
+  <details>
+    <summary>કાણાંનું માપ (mm)</summary>
+    <div id="holes"></div>
+    <button id="testSheet" class="wide">ટેસ્ટ શીટ DXF</button>
+  </details>
 </aside>
 
 <nav id="tabs" aria-label="પેનલ">
@@ -193,6 +213,7 @@
 <script src="i18n.js"></script>
 <script src="app.js"></script>
 <script src="photo.js"></script>
+<script src="ui.js"></script>
 <script src="output.js"></script>
 </body>
 </html>

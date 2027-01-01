@@ -77,6 +77,7 @@
       contours = E.traceBitmap(v, src.w, src.h, inv ? level : 255 - level);
     }
     result = null;
+    $('phPrev').classList.remove('working');
     if (contours.length) {
       // Specks smaller than a stone only add noise. The width refers to what is left after that.
       const big = contours.reduce((m, c) => Math.max(m, E.area(c)), 0);
@@ -114,15 +115,18 @@
   }
 
   $('phSize').append(...sizes.map(([v, t]) => el('option', { value: v, textContent: t })));
-  $('photo').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(build, 120); });
+  $('photo').addEventListener('input', () => {
+    $('phPrev').classList.add('working');
+    clearTimeout(timer); timer = setTimeout(build, 120);
+  });
   $('phCancel').onclick = () => $('photo').close();
-  $('phAdd').onclick = () => {
+  $('phAdd').onclick = () => busy('સ્ટોન ગોઠવાય છે…', () => {
     clearTimeout(timer); build(); // a change made just before the click must count
     if (!result) return;
     const { contours, k, extra } = result;
     $('photo').close();
     addObject(pic.name, contours, k, extra);
-  };
+  });
   $('importPhoto').onclick = () => pickFile('image/png,image/jpeg,image/webp,image/bmp,image/gif', open, true);
   window.openPhoto = open;
 })();
