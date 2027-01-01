@@ -51,5 +51,6 @@ Before real work, cut a test sheet from `test-sheets/` to find the hole size tha
 | `app/app.js` | Canvas, editing and panels |
 | `app/photo.js`, `app/output.js` | Photo import; export, garment preview, work order |
 | `app/compat.js` | Support for older browsers |
+| `app/ui.js` | Icons, start card and quick buttons |
 | `app/i18n.js` | Gujarati and English text |
 | `tools/` | Guide text and PDF builder |

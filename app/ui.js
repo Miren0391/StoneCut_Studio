@@ -57,4 +57,7 @@ afterRefresh.push(() => {
   $('welcome').hidden = !empty;
   document.body.classList.toggle('empty', empty);
 });
-refreshPanels();
+for (const f of afterRefresh) f();
+
+// Gets the colour buttons ready while nothing else is going on.
+COLORS.forEach(([id], i) => setTimeout(() => gemURL(id), 1200 + 40 * i));

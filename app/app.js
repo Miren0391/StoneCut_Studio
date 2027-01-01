@@ -1007,12 +1007,17 @@ checkFonts();
 
 // A shape drawn in little stones, for its button.
 const ICON_COLORS = ['gold', 'aqua', 'pink', 'mint', 'red', 'yellow', 'sky', 'magenta', 'orange', 'gold', 'crystal', 'aqua', 'green', 'silver'];
+// Drawn one by one after the page is up, and only once, so that opening stays quick.
+const shapeIcons = {};
 function shapeIcon(name, d) {
-  const c = document.createElement('canvas'), g = c.getContext('2d'), size = 34, color = ICON_COLORS[Object.keys(SHAPES).indexOf(name) % ICON_COLORS.length];
+  if (shapeIcons[name]) return shapeIcons[name];
+  const c = shapeIcons[name] = document.createElement('canvas'), g = c.getContext('2d'), size = 34, color = ICON_COLORS[Object.keys(SHAPES).indexOf(name) % ICON_COLORS.length];
   c.width = c.height = size * 2;
-  const shape = E.parsePath(d), b = E.bounds(shape), k = (size * 2 - 10) / Math.max(b.w, b.h);
-  const put = (p) => ({ x: (p.x - (b.x0 + b.x1) / 2) * k + size, y: (p.y - (b.y0 + b.y1) / 2) * k + size });
-  for (const s of shape) for (const p of E.outlinePoints({ closed: s.closed, pts: s.pts.map(put) }, 8.6)) g.drawImage(gem(color), p.x - 4, p.y - 4, 8, 8);
+  setTimeout(() => {
+    const shape = E.parsePath(d), b = E.bounds(shape), k = (size * 2 - 10) / Math.max(b.w, b.h);
+    const put = (p) => ({ x: (p.x - (b.x0 + b.x1) / 2) * k + size, y: (p.y - (b.y0 + b.y1) / 2) * k + size });
+    for (const s of shape) for (const p of E.outlinePoints({ closed: s.closed, pts: s.pts.map(put) }, 8.6)) g.drawImage(gem(color), p.x - 4, p.y - 4, 8, 8);
+  }, 250 + 25 * Object.keys(shapeIcons).length);
   return c;
 }
 
@@ -1065,4 +1070,6 @@ addEventListener('beforeunload', (e) => { if (dirty && doc.objects.length) e.pre
 new ResizeObserver(() => (autoFit ? fit() : draw())).observe(canvas);
 
 try { const saved = localStorage.getItem('stone-doc'); if (saved) doc = loadDoc(JSON.parse(saved)); } catch (e) { doc = freshDoc(); }
-setLanguage(LANG); setTool('select'); refresh(); fit();
+tool = 'select';
+bad = E.findOverlaps(allStones(), doc.holes); syncRef();
+setLanguage(LANG); fit();

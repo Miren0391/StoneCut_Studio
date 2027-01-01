@@ -41,7 +41,7 @@ async function openEdge() {
 
 const SCENES = {
   main: `
-    doc = freshDoc(); sparkle = false; selId = null;
+    doc = freshDoc(); selId = null;
     addObject('હાર્ટ', E.parsePath(SHAPES['હાર્ટ']), 1.25); setProp({ mode: 'both', size: 'SS10', color: 'gold', fillColor: 'red', x: 150, y: 95 });
     $('text').value = LANG === 'gu' ? 'શ્રી ગણેશ' : 'Rajkot'; $('font').value = LANG === 'gu' ? 'Nirmala UI' : 'Arial Black'; $('textH').value = 55;
     selId = null; addText(); commit(replaceObj(regenerate(bent(selected(), -70)))); setProp({ x: 150, y: 225, size: 'SS10', color: 'aqua' });
