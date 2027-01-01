@@ -34,6 +34,7 @@ const SHAPES = {
   'પંજો': 'M50 52C66 52 86 76 82 90C78 102 62 94 50 94C38 94 22 102 18 90C14 76 34 52 50 52Z' +
     [[14, 48, 9, 13], [36, 24, 10, 15], [64, 24, 10, 15], [86, 48, 9, 13]].map(([x, y, a, b]) => `M${x + a} ${y}A${a} ${b} 0 1 1 ${x - a} ${y}A${a} ${b} 0 1 1 ${x + a} ${y}Z`).join(''),
   'પાન': 'M50 0C90 30 90 75 50 110C10 75 10 30 50 0Z',
+  'ષટ્કોણ': 'M25 0H75L100 43.3L75 86.6H25L0 43.3Z',
   'લીટી': 'M0 0H100',
 };
 
@@ -613,9 +614,9 @@ function zoomAt(f, cx = canvas.clientWidth / 2, cy = canvas.clientHeight / 2) {
 }
 function fit() {
   autoFit = true;
-  const W = canvas.clientWidth, H = canvas.clientHeight, top = H > 360 ? 62 : 20; // room for the quick buttons
-  const s = Math.max(0.1, Math.min((W - 40) / doc.sheet.w, (H - top - 20) / doc.sheet.h));
-  view = { s, x: (W - doc.sheet.w * s) / 2, y: top + (H - top - 20 - doc.sheet.h * s) / 2 };
+  const W = canvas.clientWidth, H = canvas.clientHeight, edge = H > 360 ? 64 : 20; // room for the quick buttons above and the zoom bar below
+  const s = Math.max(0.1, Math.min((W - 40) / doc.sheet.w, (H - 2 * edge) / doc.sheet.h));
+  view = { s, x: (W - doc.sheet.w * s) / 2, y: (H - doc.sheet.h * s) / 2 };
   draw();
 }
 
@@ -1009,7 +1010,7 @@ for (const b of document.querySelectorAll('header .more')) b.addEventListener('c
 checkFonts();
 
 // A shape drawn in little stones, for its button.
-const ICON_COLORS = ['gold', 'aqua', 'pink', 'mint', 'red', 'yellow', 'sky', 'magenta', 'orange', 'gold', 'crystal', 'aqua', 'green', 'silver'];
+const ICON_COLORS = ['gold', 'aqua', 'pink', 'mint', 'red', 'yellow', 'sky', 'magenta', 'orange', 'gold', 'crystal', 'aqua', 'green', 'lavender', 'silver'];
 // Drawn one by one after the page is up, and only once, so that opening stays quick.
 const shapeIcons = {};
 function shapeIcon(name, d) {
@@ -1019,7 +1020,13 @@ function shapeIcon(name, d) {
   setTimeout(() => {
     const shape = E.parsePath(d), b = E.bounds(shape), k = (size * 2 - 10) / Math.max(b.w, b.h);
     const put = (p) => ({ x: (p.x - (b.x0 + b.x1) / 2) * k + size, y: (p.y - (b.y0 + b.y1) / 2) * k + size });
-    for (const s of shape) for (const p of E.outlinePoints({ closed: s.closed, pts: s.pts.map(put) }, 8.6)) g.drawImage(gem(color), p.x - 4, p.y - 4, 8, 8);
+    const dots = shape.flatMap((s) => E.outlinePoints({ closed: s.closed, pts: s.pts.map(put) }, 8.6));
+    // Two quick fills, body and glint: at this size real facets would look the same and take far longer.
+    for (const [r, off, fill] of [[4, 0, COLOR[color].hex], [1.3, -1.2, 'rgba(255,255,255,.85)']]) {
+      g.beginPath();
+      for (const p of dots) { g.moveTo(p.x + off + r, p.y + off); g.arc(p.x + off, p.y + off, r, 0, 7); }
+      g.fillStyle = fill; g.fill();
+    }
   }, 250 + 25 * Object.keys(shapeIcons).length);
   return c;
 }

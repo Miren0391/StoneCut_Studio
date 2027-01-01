@@ -35,6 +35,26 @@ const PROBE = `(() => {
     const p = g.parentElement, s = getComputedStyle(p), room = p.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
     if (g.getBoundingClientRect().width < room - 12 && !g.matches('.photoGrid, .mockGrid')) out.push((g.id || g.className) + ': narrower than its window');
   }
+  const mid = (n) => { const r = n.getBoundingClientRect(); return (r.top + r.bottom) / 2; }, seen = (n) => n.getClientRects().length > 0;
+  for (const x of document.querySelectorAll('.close')) {
+    const h = x.parentElement.querySelector('h1, h2');
+    if (seen(x) && h && seen(h) && !x.parentElement.scrollTop && Math.abs(mid(x) - mid(h)) > 2) out.push('the X is not level with its heading: ' + Math.round(mid(x) - mid(h)));
+  }
+  for (const row of document.querySelectorAll('.holeRow')) { const [a, b] = row.children.length > 1 ? row.children : [null, row.querySelector('input')]; if (a && b && seen(b) && Math.abs(mid(a) - mid(b)) > 3) out.push('label not level with its field: ' + row.textContent.slice(0, 12)); }
+  for (const g of document.querySelectorAll('.row2')) { // neighbours share a line and a height
+    const k = [...g.children].filter(seen);
+    for (let i = 0; i + 1 < k.length; i += 2) { const a = k[i].getBoundingClientRect(), b = k[i + 1].getBoundingClientRect(); if (Math.abs(a.bottom - b.bottom) > 1) out.push('uneven pair: ' + k[i].textContent.slice(0, 14)); }
+  }
+  const bar = [...document.querySelectorAll('header > button, header > .seg')].filter(seen);
+  for (const a of bar) for (const b of bar) if (Math.abs(a.getBoundingClientRect().top - b.getBoundingClientRect().top) < 14 && Math.abs(mid(a) - mid(b)) > 1) out.push('top bar not level: ' + (a.id || a.textContent) + ' / ' + (b.id || b.textContent));
+  if (!top) for (const side of ['left', 'right']) {
+    const p = document.getElementById(side); if (!seen(p)) continue;
+    const s = getComputedStyle(p), right = p.getBoundingClientRect().left + p.clientLeft + p.clientWidth - parseFloat(s.paddingRight);
+    for (const n of p.querySelectorAll('input[type=range], select, button.wide, textarea')) if (seen(n) && n.getBoundingClientRect().right > right + 1) out.push((n.id || n.textContent.slice(0, 14)) + ': sticks out of the margin');
+    if (p.scrollWidth > p.clientWidth) out.push(side + ' panel scrolls sideways');
+  }
+  const zb = document.getElementById('zoomBar');
+  if (!top && seen(zb) && autoFit && document.getElementById('canvas').clientHeight > 360) { const z = zb.getBoundingClientRect(), k = document.getElementById('canvas').getBoundingClientRect(); if (k.top + view.y + doc.sheet.h * view.s > z.top + 1 && k.left + view.x + doc.sheet.w * view.s > z.left) out.push('zoom bar covers the sheet'); }
   for (const x of document.querySelectorAll('.close')) {
     const a = x.getBoundingClientRect(), box = x.parentElement;
     if (!x.getClientRects().length || box.scrollTop) continue;

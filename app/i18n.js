@@ -10,7 +10,7 @@ const EN = {
   'મિન્ટ': 'Mint', 'લીલો': 'Green', 'ઘેરો લીલો': 'Emerald', 'મહેંદી': 'Olive',
   // shapes and names
   'ગોળ': 'Circle', 'ચોરસ': 'Square', 'લંબચોરસ': 'Rectangle', 'ત્રિકોણ': 'Triangle', 'હાર્ટ': 'Heart', 'તારો': 'Star',
-  'ડાયમંડ': 'Diamond', 'ફૂલ': 'Flower', 'કેરી': 'Paisley', 'તાજ': 'Crown', 'ચંદ્ર': 'Moon', 'પંજો': 'Paw', 'પાન': 'Leaf', 'લીટી': 'Line',
+  'ડાયમંડ': 'Diamond', 'ફૂલ': 'Flower', 'કેરી': 'Paisley', 'તાજ': 'Crown', 'ચંદ્ર': 'Moon', 'પંજો': 'Paw', 'પાન': 'Leaf', 'ષટ્કોણ': 'Hexagon', 'લીટી': 'Line',
   'દોરેલી લાઇન': 'Drawn line', 'છૂટા સ્ટોન': 'Loose stones', 'સ્ટોન ડિઝાઇન': 'Stone design', 'સ્ટોન ડિઝાઇનર': 'Stone Designer',
   // top bar
   'નવું': 'New', 'ખોલો': 'Open', 'સેવ કરો': 'Save', 'પાછું લો': 'Undo', 'ફરી કરો': 'Redo', 'ટૂલ': 'Tool', 'ભાષા': 'Language',
@@ -48,7 +48,7 @@ const EN = {
   'શીટ (mm)': 'Sheet (mm)', 'કાણાંનું માપ (mm)': 'Hole size (mm)', '{0} (સ્ટોન {1})': '{0} (stone {1})', '{0} કાણું': '{0} hole', 'ટેસ્ટ શીટ DXF': 'Test sheet DXF',
   'સ્ટોનની ગણતરી': 'Stone count', 'કુલ': 'Total', '{0} સ્ટોન એકબીજાને અડે છે': '{0} stones touch each other', '{0} સ્ટોન શીટની બહાર છે': '{0} stones are off the sheet', 'અડતા સ્ટોન કાઢો': 'Remove touching stones',
   // start and quick buttons
-  'શું બનાવવું છે?': 'What would you like to make?', 'આકાર': 'A shape', 'નામ કે લખાણ': 'A name or text', 'ફોટો કે લોગો': 'A photo or logo', 'નમૂનો જુઓ': 'See a sample',
+  'શું બનાવવું છે?': 'What will you make?', 'આકાર': 'A shape', 'નામ કે લખાણ': 'A name or text', 'ફોટો કે લોગો': 'A photo or logo', 'નમૂનો જુઓ': 'See a sample',
   'ઝડપી બટન': 'Quick buttons', 'વચ્ચે': 'Centre', 'ઊલટાવો': 'Flip', 'નમૂનો બને છે…': 'Making the sample…', 'નમૂનો તૈયાર છે. રંગ, માપ કે લખાણ બદલી જુઓ.': 'The sample is ready. Try changing its colours, size or text.',
   // waiting
   'ટૂલ ખૂલે છે…': 'Opening the tool…', 'આકાર બને છે…': 'Making the shape…', 'લખાણ બને છે…': 'Making the text…', 'ફાઇલ ખૂલે છે…': 'Opening the file…',
