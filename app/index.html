@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>સ્ટોન ડિઝાઇનર</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <strong>સ્ટોન ડિઝાઇનર</strong>
+  <button id="new">નવું</button>
+  <button id="open">ખોલો</button>
+  <button id="save">સેવ કરો</button>
+  <span class="sep"></span>
+  <button id="undo" title="Ctrl+Z">પાછું લો</button>
+  <button id="redo" title="Ctrl+Y">ફરી કરો</button>
+  <span class="sep"></span>
+  <div class="seg" id="tools" role="group" aria-label="ટૂલ">
+    <button data-tool="select">ડિઝાઇન ખસેડો</button>
+    <button data-tool="draw">હાથથી દોરો</button>
+    <button data-tool="edit">સ્ટોન સુધારો</button>
+    <button data-tool="add">સ્ટોન ઉમેરો</button>
+  </div>
+  <span class="grow"></span>
+  <button id="sparkle" aria-pressed="false">ચમક</button>
+  <button id="mockup">કપડા પર જુઓ</button>
+  <button id="order">કામની શીટ</button>
+  <button id="export" class="primary">DXF એક્સપોર્ટ</button>
+</header>
+
+<aside id="left">
+  <h2>ઉમેરો</h2>
+  <div class="grid3" id="shapes"></div>
+  <button id="importPhoto" class="wide">ફોટામાંથી ડિઝાઇન</button>
+  <button id="importSvg" class="wide">SVG ફાઇલ લાવો</button>
+  <button id="importRef" class="wide">નીચે ફોટો રાખીને દોરો</button>
+  <div id="refBox" hidden>
+    <label>ફોટો કેટલો દેખાય<input id="refOpacity" type="range" min="5" max="100"></label>
+    <label>ફોટાની પહોળાઈ mm<input id="refW" type="number" min="10" max="5000"></label>
+    <button id="refRemove" class="wide">નીચેનો ફોટો કાઢો</button>
+  </div>
+
+  <h2>લખાણ</h2>
+  <textarea id="text" rows="2" placeholder="અહીં લખો. ઘણાં નામ હોય તો દરેક નવી લાઇનમાં" aria-label="લખાણ"></textarea>
+  <select id="font" aria-label="ફોન્ટ">
+    <option value="Nirmala UI">Nirmala UI (ગુજરાતી)</option>
+    <option value="Shruti">Shruti (ગુજરાતી)</option>
+    <option>Arial</option>
+    <option>Arial Black</option>
+    <option>Impact</option>
+    <option>Georgia</option>
+    <option>Times New Roman</option>
+    <option>Comic Sans MS</option>
+    <option>Segoe Script</option>
+  </select>
+  <div class="row2">
+    <label>ઊંચાઈ mm<input id="textH" type="number" min="5" max="1000" value="50"></label>
+    <label>અક્ષર વચ્ચે %<input id="spacing" type="number" min="-10" max="100" value="0"></label>
+  </div>
+  <label class="check"><input id="bold" type="checkbox" checked> જાડા અક્ષર</label>
+  <button id="addText" class="wide">લખાણ ઉમેરો</button>
+
+  <h2>ડિઝાઇન યાદી</h2>
+  <ul id="objects"></ul>
+</aside>
+
+<main><canvas id="canvas" tabindex="0" aria-label="ડિઝાઇન શીટ"></canvas><div id="zoomBar">
+  <button id="zoomOut" aria-label="નાનું">−</button>
+  <output id="zoom"></output>
+  <button id="zoomIn" aria-label="મોટું">+</button>
+  <button id="fit">આખી શીટ</button>
+</div><div id="toast" role="status"></div></main>
+
+<aside id="right">
+  <div id="props"></div>
+  <h2>શીટ (mm)</h2>
+  <div class="row2">
+    <label>પહોળાઈ<input id="sheetW" type="number" min="20" max="3000"></label>
+    <label>ઊંચાઈ<input id="sheetH" type="number" min="20" max="3000"></label>
+  </div>
+  <h2>કાણાંનું માપ (mm)</h2>
+  <div id="holes"></div>
+  <button id="testSheet" class="wide">ટેસ્ટ શીટ DXF</button>
+  <h2>સ્ટોનની ગણતરી</h2>
+  <div id="counts"></div>
+</aside>
+
+<dialog id="photo" aria-labelledby="photoTitle">
+  <h2 id="photoTitle">ફોટામાંથી સ્ટોન ડિઝાઇન</h2>
+  <div class="photoGrid">
+    <div>
+      <label>ફોટાનો પ્રકાર
+        <select id="phMode">
+          <option value="single">લોગો / છાયા (એક રંગ)</option>
+          <option value="color">રંગીન ફોટો</option>
+        </select></label>
+      <label>પહોળાઈ mm<input id="phWidth" type="number" min="10" max="3000"></label>
+      <label>સ્ટોન સાઇઝ<select id="phSize"></select></label>
+      <label>સ્ટોન ક્યાં મૂકવા
+        <select id="phFill">
+          <option value="outline">ફક્ત કિનારી</option>
+          <option value="fill">ફક્ત અંદર</option>
+          <option value="both">કિનારી અને અંદર</option>
+          <option value="cut">સ્ટોન નહીં, ફક્ત કટ લાઇન</option>
+        </select></label>
+      <div data-for="single">
+        <label>આછું ↔ ઘેરું<input id="phLevel" type="range" min="1" max="254"></label>
+        <label class="check"><input id="phInvert" type="checkbox"> આછા ભાગ પર સ્ટોન મૂકો</label>
+      </div>
+      <div data-for="color">
+        <label>વધુમાં વધુ રંગ<input id="phColors" type="range" min="1" max="10" value="5"></label>
+        <label class="check"><input id="phCut" type="checkbox" checked> પાછળનો ભાગ કાઢો</label>
+        <label>કેટલો ભાગ કાઢવો<input id="phTol" type="range" min="10" max="300" value="70"></label>
+      </div>
+      <label>લીસી કિનારી<input id="phSmooth" type="range" min="0" max="8" value="1"></label>
+      <p id="phInfo" class="note" role="status"></p>
+    </div>
+    <canvas id="phOrig" width="330" height="400" aria-label="મૂળ ફોટો"></canvas>
+    <canvas id="phPrev" width="330" height="400" aria-label="સ્ટોન કેવા દેખાશે"></canvas>
+  </div>
+  <div class="actions"><button id="phCancel">રદ કરો</button><button id="phAdd" class="primary">શીટમાં ઉમેરો</button></div>
+</dialog>
+
+<dialog id="exportBox" aria-labelledby="exTitle">
+  <h2 id="exTitle">DXF એક્સપોર્ટ</h2>
+  <p id="exInfo"></p>
+  <label class="check"><input type="radio" name="exKind" value="one" checked> એક જ DXF (દરેક સાઇઝ અને રંગનું અલગ લેયર)</label>
+  <label class="check"><input type="radio" name="exKind" value="split"> દરેક સાઇઝ અને રંગની અલગ DXF (ZIP માં)</label>
+  <label class="check"><input id="exBorder" type="checkbox"> શીટની બોર્ડર પણ કાપો (અલગ શીટ એકસરખી ગોઠવવા)</label>
+  <p id="exWarn" class="note bad"></p>
+  <div class="actions"><button data-close>રદ કરો</button><button id="exGo" class="primary">ડાઉનલોડ કરો</button></div>
+</dialog>
+
+<dialog id="mockBox" aria-labelledby="mockTitle">
+  <h2 id="mockTitle">કપડા પર કેવું લાગશે</h2>
+  <div class="mockGrid">
+    <div>
+      <label>કપડાનો રંગ<input id="mockColor" type="color" value="#17181c"></label>
+      <button id="mockPhoto" class="wide">પોતાના કપડાનો ફોટો</button>
+      <button id="mockShirt" class="wide">ટી-શર્ટ પર પાછા જાઓ</button>
+      <label>ડિઝાઇનનું કદ<input id="mockSize" type="range" min="10" max="300" value="100"></label>
+      <label>ઉપર ↔ નીચે<input id="mockY" type="range" min="0" max="100" value="40"></label>
+      <label>ડાબે ↔ જમણે<input id="mockX" type="range" min="0" max="100" value="50"></label>
+      <p id="mockNote" class="note"></p>
+    </div>
+    <canvas id="mockCanvas" width="1000" height="1000" aria-label="કપડા પર ડિઝાઇન"></canvas>
+  </div>
+  <div class="actions"><button data-close>બંધ કરો</button><button id="mockSave" class="primary">ફોટો સેવ કરો</button></div>
+</dialog>
+
+<dialog id="orderBox" aria-labelledby="orTitle">
+  <h2 id="orTitle">કામની શીટ અને ખર્ચ</h2>
+  <div class="row2">
+    <label>ગ્રાહક / કામનું નામ<input id="orName" type="text"></label>
+    <label>કેટલા પીસ<input id="orQty" type="number" min="1" max="100000" value="1"></label>
+    <label>વધારાના સ્ટોન %<input id="orExtra" type="number" min="0" max="100" value="5"></label>
+    <label>એક પીસની મજૂરી ₹<input id="orLabour" type="number" min="0" value="0"></label>
+  </div>
+  <h2>1000 સ્ટોનનો ભાવ ₹</h2>
+  <div id="orPrices" class="row2"></div>
+  <p id="orTotal"></p>
+  <div class="actions"><button data-close>બંધ કરો</button><button id="orPrint" class="primary">પ્રિન્ટ / PDF</button></div>
+</dialog>
+<div id="printSheet"></div>
+
+<input id="file" type="file" hidden>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+<script src="photo.js"></script>
+<script src="output.js"></script>
+</body>
+</html>
